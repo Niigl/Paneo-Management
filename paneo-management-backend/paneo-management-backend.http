@@ -1,0 +1,6 @@
+@paneo_management_backend_HostAddress = http://localhost:5184
+
+GET {{paneo_management_backend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

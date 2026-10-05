@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="paneo-management-backend/paneo-management-backend.csproj" />
+  <Project Path="paneo-management-frontend/paneo-management-frontend.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+</Solution>
