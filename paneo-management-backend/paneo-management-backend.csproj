@@ -8,6 +8,7 @@
     <UserSecretsId>b70cd2e3-71e0-448f-b691-ec739cd3870d</UserSecretsId>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Platforms>AnyCPU;x64</Platforms>
   </PropertyGroup>
 
   <ItemGroup>
