@@ -1,0 +1,16 @@
+name: Paneo
+variables:
+  - name: devURI
+    value: https://localhost:7041
+    description: ""
+  - name: devUserName
+    value: Niklas Herrmann
+    description: ""
+  - name: devUserEmail
+    value: niklas.herrmann@n-k.dev
+    description: ""
+  - name: devUserPwd
+    value: PaneoTest2026!!
+    description: ""
+  - secret: true
+    name: devAuthToken

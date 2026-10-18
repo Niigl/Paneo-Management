@@ -1,0 +1,23 @@
+info:
+  name: Login API
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{devURI}}/api/v1/Auth/login"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{devUserEmail}}",
+        "password": "{{devUserPwd}}"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

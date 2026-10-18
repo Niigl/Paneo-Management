@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paneo - API Documentation</title>
+    <style>
+        body { margin: 0; padding: 0; }
+        #opencollection-container { width: 100vw; height: 100vh; }
+    </style>
+    <link rel="stylesheet" href="https://cdn.usebruno.com/api-docs/api-docs.css">
+    <script src="https://cdn.usebruno.com/api-docs/api-docs.js"></script>
+</head>
+<body>
+    <div id="opencollection-container"></div>
+    <script>
+        const collectionData = "opencollection: 1.0.0\ninfo:\n  name: Paneo\n  version: v1.0.0-beta\nconfig:\n  proxy:\n    inherit: true\n    config:\n      protocol: http\n      hostname: ''\n      port: ''\n      auth:\n        username: ''\n        password: ''\n      bypassProxy: ''\n  environments:\n    - name: Paneo\n      variables:\n        - name: devURI\n          value: https://localhost:7041\n        - name: devUserName\n          value: Niklas Herrmann\n        - name: devUserEmail\n          value: niklas.herrmann@n-k.dev\n        - name: devUserPwd\n          value: PaneoTest2026!!\n        - name: devAuthToken\n          secret: true\nitems:\n  - info:\n      name: AuthController\n      type: folder\n      seq: 1\n    request:\n      auth: inherit\n    items:\n      - info:\n          name: Register API\n          type: http\n          seq: 1\n        http:\n          method: POST\n          url: '{{devURI}}/api/v1/Auth/register'\n          body:\n            type: json\n            data: |-\n              {\n                \"fullName\": \"{{devUserName}}\",\n                \"email\": \"{{devUserEmail}}\",\n                \"password\": \"{{devUserPwd}}\"\n              }\n          auth: inherit\n        settings:\n          encodeUrl: true\n          timeout: 0\n          followRedirects: true\n          maxRedirects: 5\n          forwardAuthorizationHeader: false\n      - info:\n          name: Login API\n          type: http\n          seq: 2\n        http:\n          method: POST\n          url: '{{devURI}}/api/v1/Auth/login'\n          body:\n            type: json\n            data: |-\n              {\n                \"email\": \"{{devUserEmail}}\",\n                \"password\": \"{{devUserPwd}}\"\n              }\n          auth: inherit\n        settings:\n          encodeUrl: true\n          timeout: 0\n          followRedirects: true\n          maxRedirects: 5\n          forwardAuthorizationHeader: false\n  - info:\n      name: ProfileController\n      type: folder\n      seq: 2\n    request:\n      auth: inherit\n    items:\n      - info:\n          name: Me API\n          type: http\n          seq: 3\n        http:\n          method: GET\n          url: '{{devURI}}/api/v1/Profile/me'\n          auth:\n            type: bearer\n            token: '{{devAuthToken}}'\n        settings:\n          encodeUrl: true\n          timeout: 0\n          followRedirects: true\n          maxRedirects: 5\n          forwardAuthorizationHeader: false\nbundled: true\nextensions:\n  bruno:\n    ignore:\n      - node_modules\n      - .git\n    exportedAt: '2026-10-18T09:46:44.816Z'\n    exportedUsing: Bruno/4.2.1\n";
+        new window.OpenCollection({
+            target: document.getElementById('opencollection-container'),
+            opencollection: collectionData,
+            gitCollectionUrl: "https://gitlab.n-k.dev/n-k/paneo/paneo-management.git",
+            theme: 'light'
+        });
+    </script>
+</body>
+</html>
