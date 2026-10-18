@@ -7,12 +7,16 @@ trivy_scan:
   tags:
     - runner
     - docker
-  image: aquasec/trivy:0.76.0
+  image:
+    name: aquasec/trivy:0.76.0
+    entrypoint: [""]
   variables:
-    GIT_DEPTH: "0"
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.cache/trivy"
+    TRIVY_NO_PROGRESS: "true"
   script:
     - trivy --version
-    - trivy fs --exit-code 1 --severity HIGH,CRITICAL --no-progress --format json --output trivy-report.json .
+    - trivy fs --severity HIGH,CRITICAL --format json --output trivy-report.json .
+    - trivy fs --severity HIGH,CRITICAL --exit-code 1 --skip-db-update .
   cache:
     key: trivy-cache
     paths:
@@ -21,6 +25,7 @@ trivy_scan:
     when: always
     paths:
       - trivy-report.json
+    expire_in: 1 week
   rules:
     - if: $CI_COMMIT_BRANCH == "development"
       allow_failure: true
