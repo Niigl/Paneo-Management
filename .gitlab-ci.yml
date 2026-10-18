@@ -30,6 +30,17 @@ trivy_scan:
     - if: $CI_COMMIT_BRANCH == "development"
       allow_failure: true
 
+semgrep:
+  image: semgrep/semgrep:1.181.0
+  tags:
+    - runner
+    - docker
+  script: semgrep scan --config auto .
+  rules:
+  - if: $CI_MERGE_REQUEST_IID
+  - if: $CI_COMMIT_BRANCH == "development"
+    allow_failure: true
+
 git_leakes:
   stage: secrets
   tags:
