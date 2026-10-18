@@ -2,7 +2,7 @@ opencollection: 1.0.0
 
 info:
   name: Paneo
-  version: v1.0.0-beta
+  version: v1.0.1-beta
 config:
   proxy:
     inherit: true

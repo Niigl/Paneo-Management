@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
+using paneo_management_backend.Helpers;
 
 namespace paneo_management_backend.Controllers
 {
@@ -10,20 +10,13 @@ namespace paneo_management_backend.Controllers
     {
         [Authorize]
         [HttpGet("me")]
-        public IActionResult GetMyProfile()
+        public IActionResult GetMyProfile() => Ok(new
         {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var email = User.FindFirstValue(ClaimTypes.Email);
-            var fullName = User.FindFirstValue("FullName");
-            var roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value);
-            return Ok(new
-            {
-                userId,
-                email,
-                fullName,
-                roles,
-                message = "This is a protected endpoint."
-            });
-        }
+            userId = User.GetUserId(),
+            email = User.GetEmail(),
+            fullName = User.GetFullName(),
+            roles = User.GetRoles(),
+            source = User.Identity?.AuthenticationType
+        });
     }
 }

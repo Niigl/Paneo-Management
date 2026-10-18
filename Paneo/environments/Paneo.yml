@@ -2,15 +2,41 @@ name: Paneo
 variables:
   - name: devURI
     value: https://localhost:7041
-    description: ""
   - name: devUserName
     value: Niklas Herrmann
-    description: ""
   - name: devUserEmail
     value: niklas.herrmann@n-k.dev
-    description: ""
-  - name: devUserPwd
-    value: PaneoTest2026!!
-    description: ""
+  - name: devKeyCloakRealm
+    value: Development
+  - name: devKeyCloakURI
+    value: https://auth.n-k.dev
+  - name: devKeyCloakClientID
+    value: paneo-dev
+  - name: devKeyCloakEmail
+    value: niklas.herrmann@dev.local
+  - name: tenantId
+    value: cf9894f6-8bba-4df8-b34b-3393c293eaf4
   - secret: true
     name: devAuthToken
+    description: ""
+  - secret: true
+    name: devAuthKeyCloakToken
+    description: ""
+  - secret: true
+    name: devAuthMicrosoftToken
+    description: ""
+  - secret: true
+    name: devUserPwd
+    description: ""
+  - secret: true
+    name: devKeyCloakPwd
+    description: ""
+  - secret: true
+    name: devKeyCloakClientSecret
+    description: ""
+  - secret: true
+    name: devMicrosoftClientID
+    description: ""
+  - secret: true
+    name: devMicrosoftClientSecret
+    description: ""

@@ -1,0 +1,29 @@
+info:
+  name: Login KeyCloak API
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{devKeyCloakURI}}/realms/{{devKeyCloakRealm}}/protocol/openid-connect/token"
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: password
+      - name: client_id
+        value: "{{devKeyCloakClientID}}"
+      - name: username
+        value: "{{devKeyCloakEmail}}"
+      - name: password
+        value: "{{devKeyCloakPwd}}"
+      - name: client_secret
+        value: "{{devKeyCloakClientSecret}}"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
