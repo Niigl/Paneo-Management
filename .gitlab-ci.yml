@@ -163,12 +163,22 @@ opencti-upload:
                   description=desc,
                   x_opencti_cvss_base_severity=SEVERITY.get((v.get("Severity") or "").upper()),
               )
-              client.stix_core_relationship.create(
-                  fromId=vuln["id"],
-                  toId=system["id"],
-                  relationship_type="targets",
-                  description=f"{v.get('PkgName')} {v.get('InstalledVersion')}",
-              )
+              rel_desc = f"{v.get('PkgName')} {v.get('InstalledVersion')}"
+              # "System has Vulnerability"; falls nicht erlaubt: "related-to"
+              for rel_type, src, dst in (
+                  ("has", system["id"], vuln["id"]),
+                  ("related-to", vuln["id"], system["id"]),
+              ):
+                  try:
+                      client.stix_core_relationship.create(
+                          fromId=src,
+                          toId=dst,
+                          relationship_type=rel_type,
+                          description=rel_desc,
+                      )
+                      break
+                  except ValueError as exc:
+                      print(f"{cve}: Relationship {rel_type} nicht moeglich: {exc}")
               object_ids.append(vuln["id"])
       print(f"Trivy: {len(seen)} CVEs uebertragen")
 
