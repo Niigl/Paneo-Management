@@ -37,9 +37,8 @@ semgrep:
   tags:
     - runner
     - docker
-  variables:
-    SEMGREP_SEND_METRICS: "off"
   script:
+    # Text-Ausgabe im Log, zusaetzlich JSON-Datei fuer OpenCTI
     - semgrep scan --config auto --json-output semgrep-report.json .
   artifacts:
     when: always
@@ -76,7 +75,7 @@ git_leakes:
       allow_failure: true
 
 opencti-upload:
-  image: python:alpine
+  image: python:3.12-alpine
   stage: report
   tags:
     - runner
@@ -90,7 +89,23 @@ opencti-upload:
       artifacts: true
   before_script:
     - apk add --no-cache libmagic build-base libffi-dev openssl-dev
-    - pip install --no-cache-dir pycti
+    - |
+      # pycti muss zur Version der OpenCTI-Plattform passen
+      PYCTI_VER=$(python - <<'PY'
+      import json, os, urllib.request
+      req = urllib.request.Request(
+          os.environ["OPENCTI_URL"].rstrip("/") + "/graphql",
+          data=json.dumps({"query": "{ about { version } }"}).encode(),
+          headers={
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + os.environ["OPENCTI_TOKEN"],
+          },
+      )
+      print(json.load(urllib.request.urlopen(req, timeout=30))["data"]["about"]["version"])
+      PY
+      )
+      echo "OpenCTI-Plattform-Version: $PYCTI_VER"
+      pip install --no-cache-dir "pycti==$PYCTI_VER"
   script:
     - |
       python - <<'PY'
