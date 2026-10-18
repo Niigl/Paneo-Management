@@ -31,8 +31,10 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 // Collection JWT settings from appsettings.json and configure JWT Token validation parameters.
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var key = Encoding.UTF8.GetBytes(jwtSettings["Key"]!);
+var keyCloakSettings = builder.Configuration.GetSection("KeyCloak");
 
 builder.Services.AddAuthentication()
+    // Add local JWT Bearer Authentication.
     .AddJwtBearer("LocalAuth", options =>
     {
         options.RequireHttpsMetadata = true;
@@ -48,6 +50,13 @@ builder.Services.AddAuthentication()
             IssuerSigningKey = new SymmetricSecurityKey(key),
             ClockSkew = TimeSpan.Zero
         };
+    })
+    // Add Keycloak JWT Bearer Authentication.
+    .AddJwtBearer("KeyCloakAuth", options =>
+    {
+        options.Authority = keyCloakSettings["Authority"];
+        options.Audience = keyCloakSettings["Audience"];
+        options.RequireHttpsMetadata = true;
     })
     // Add Microsoft Entra SSO Authentication using Microsoft.Identity.Web.
     .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"), jwtBearerScheme: "AzureAuth");
