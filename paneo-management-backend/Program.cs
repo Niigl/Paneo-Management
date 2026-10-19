@@ -32,6 +32,14 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 }) .AddEntityFrameworkStores<ApplicationDbContext>()
    .AddDefaultTokenProviders();
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("ReactDev", policy =>
+        policy.WithOrigins("http://localhost:59862")
+            .AllowAnyHeader()
+            .AllowAnyMethod());
+});
+
 // Collection JWT settings from appsettings.json and configure JWT Token validation parameters.
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var key = Encoding.UTF8.GetBytes(jwtSettings["Key"]!);
@@ -167,6 +175,8 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseHttpsRedirection();
+
+app.UseCors("ReactDev");
 
 // Enable the authentication with the JWT Bearer and Entra token.
 app.UseAuthentication();

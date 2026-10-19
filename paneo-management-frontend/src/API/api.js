@@ -1,0 +1,1 @@
+const BASE = import.meta.env.V
