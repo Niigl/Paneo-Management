@@ -47,13 +47,6 @@ export const APIS = {
         providers: ["local", "entra", "keycloak"],
         entraScope: `api://${import.meta.env.VITE_ENTRA_API_ID}/access_as_user`,
     },
-
-    // Example of a second API (remove the comment slashes and fill in):
-    // reports: {
-    //   baseUrl: "https://localhost:7002",
-    //   providers: ["entra", "keycloak"],
-    //   entraScope: "api://00000000-0000-0000-0000-000000000000/access_as_user",
-    // },
 };
 
 // The API used for the login itself and as the target of the plain `api` export.
