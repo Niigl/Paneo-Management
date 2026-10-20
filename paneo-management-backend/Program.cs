@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
@@ -29,7 +29,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.User.RequireUniqueEmail = true;
 
-}) .AddEntityFrameworkStores<ApplicationDbContext>()
+}).AddEntityFrameworkStores<ApplicationDbContext>()
    .AddDefaultTokenProviders();
 
 builder.Services.AddCors(options =>
@@ -48,11 +48,11 @@ var keyCloakSettings = builder.Configuration.GetSection("KeyCloak");
 const string smart = "smart";
 
 builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultScheme = smart;
-        options.DefaultAuthenticateScheme = smart;
-        options.DefaultChallengeScheme = smart;
-    })
+{
+    options.DefaultScheme = smart;
+    options.DefaultAuthenticateScheme = smart;
+    options.DefaultChallengeScheme = smart;
+})
     .AddPolicyScheme(smart, "Local, KeyCloak oder Entra", options =>
     {
         options.ForwardDefaultSelector = context =>
@@ -71,7 +71,7 @@ builder.Services.AddAuthentication(options =>
             if (issuer == keyCloakSettings["Authority"])
                 return "KeyCloakAuth";
 
-            if(issuer.StartsWith("https://login.microsoftonline.com/") || issuer.StartsWith("https://sts.windows.net/"))
+            if (issuer.StartsWith("https://login.microsoftonline.com/") || issuer.StartsWith("https://sts.windows.net/"))
                 return "AzureAuth";
 
             return "LocalAuth";
@@ -145,9 +145,6 @@ builder.Services.AddAuthentication(options =>
     })
     // Add Microsoft Entra SSO Authentication using Microsoft.Identity.Web.
     .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"), jwtBearerScheme: "AzureAuth");
-
-builder.Services.AddControllersWithViews()
-    .AddMicrosoftIdentityUI();
 
 builder.Services.AddAuthorization(options =>
 {

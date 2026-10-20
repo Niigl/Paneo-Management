@@ -1,35 +1,34 @@
-import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { getToken, logout } from '../src/Auth/Auth';
-import Login from '../src/Pages/Login/Login';
-import AuthCallback from '../src/Auth/AuthCallback';
+import { useState } from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { logout } from '../src/Auth/Auth'
+import { api } from '../src/API/Api'
+import Login from '../src/Pages/Login/Login'
+import AuthCallback from '../src/Auth/AuthCallBack'
+import RequireAuth from '../src/Auth/RequireAuth'
 import './App.css'
 
-// Schützt Seiten: ohne gültiges Token geht es zu /login
-function RequireAuth({ children }) {
-    const [state, setState] = useState('loading') // loading | ok | no
-    const location = useLocation()
-
-    useEffect(() => {
-        getToken().then((t) => setState(t ? 'ok' : 'no'))
-    }, [])
-
-    if (state === 'loading') return <p>Laden...</p>
-    if (state === 'no')
-        return <Navigate to="/login" replace state={{ from: location }} />
-    return children
-}
-
+// Example protected page. Replace with your own pages.
 function Home() {
-    const [count, setCount] = useState(0)
+    const [result, setResult] = useState(null)
+    const [error, setError] = useState(null)
+
+    async function testApi() {
+        setError(null)
+        try {
+            // Change to a real endpoint of your API that has [Authorize]
+            setResult(await api.get('/api/products'))
+        } catch (err) {
+            setError(err.message)
+        }
+    }
 
     return (
         <section id="center">
-            <h1>Du bist angemeldet</h1>
-            <button type="button" className="counter" onClick={() => setCount((c) => c + 1)}>
-                Count is {count}
-            </button>
-            <button type="button" onClick={logout}>Abmelden</button>
+            <h1>You are signed in</h1>
+            <button type="button" onClick={testApi}>Call API</button>
+            <button type="button" onClick={logout}>Sign out</button>
+            {error && <p style={{ color: 'crimson' }}>{error}</p>}
+            {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
         </section>
     )
 }

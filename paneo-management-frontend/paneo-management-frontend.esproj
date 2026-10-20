@@ -28,7 +28,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Folder Include="public\" />
-    <Folder Include="src\Auth\" />
+    <Folder Include="src\API\" />
     <Folder Include="src\Pages\Login\" />
   </ItemGroup>
 </Project>
