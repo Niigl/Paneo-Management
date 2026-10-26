@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { userManagementService } from "../../Services/userManagementService";
 import PageHeader from "../../Layout/PageHeader";
 
@@ -9,6 +9,7 @@ const SOURCES = {
 };
 
 const FILTERS = ["all", ...Object.keys(SOURCES)];
+const ROLES = ["User", "Admin", "Scheduler"];
 
 export default function UserManagement() {
     const [users, setUsers] = useState(null);
@@ -16,9 +17,25 @@ export default function UserManagement() {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState("all");
 
-    useEffect(() => {
-        userManagementService.collectUsers().then(setUsers).catch((e) => setError(e.message));
+    const loadUsers = useCallback(() => {
+        return userManagementService
+            .collectUsers()
+            .then(setUsers)
+            .catch((e) => setError(e.message));
     }, []);
+
+    useEffect(() => {
+        loadUsers();
+    }, [loadUsers]);
+
+    async function handleRoleChange(user, newRole) {
+        try {
+            await userManagementService.updateUserRole(user.id, newRole);
+            await loadUsers();
+        } catch (e) {
+            setError(e.message);
+        }
+    }
 
     const visible = useMemo(() => {
         if (!users) return [];
@@ -83,7 +100,11 @@ export default function UserManagement() {
                     ) : (
                         <ul className="divide-y divide-line">
                             {visible.map((u) => (
-                                <UserRow key={`${u.source}:${u.id}`} user={u} />
+                                <UserRow
+                                    key={`${u.source}-${u.id}`}
+                                    user={u}
+                                    onRoleChange={handleRoleChange}
+                                />
                             ))}
                         </ul>
                     )}
@@ -93,7 +114,8 @@ export default function UserManagement() {
     );
 }
 
-function UserRow({ user }) {
+function UserRow({ user, onRoleChange }) {
+    const isLocal = user.source?.toLowerCase() === "local";
     const source = SOURCES[user.source?.toLowerCase()] ?? { label: user.source, className: "bg-surface-subtle text-ink-muted border-line" };
 
     return (
@@ -110,6 +132,21 @@ function UserRow({ user }) {
             <span className="hidden max-w-56 truncate font-mono text-xs text-ink-faint lg:block" title={user.id}>
                 {user.id}
             </span>
+
+            {isLocal ? (
+                <select
+                    value={user.role ?? "User"}
+                    onChange={(e) => onRoleChange(user, e.target.value)}
+                    aria-label={`Rolle für ${user.fullName || user.email}`}
+                    className="shrink-0 rounded-lg border border-line bg-surface px-2 py-1 text-sm text-ink outline-none focus:border-primary focus:ring-4 focus:ring-primary-tint"
+                >
+                    {ROLES.map((r) => (
+                        <option key={r} value={r}>{r}</option>
+                    ))}
+                </select>
+            ) : (
+                <span className="shrink-0 text-sm text-ink-faint">–</span>
+            )}
 
             <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium ${source.className}`}>
                 {source.label}

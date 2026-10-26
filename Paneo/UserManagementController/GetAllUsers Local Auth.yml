@@ -1,0 +1,18 @@
+info:
+  name: GetAllUsers Local Auth
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{devURI}}/api/v1/UsersManagement/collectUser"
+  auth:
+    type: bearer
+    token: "{{devAuthToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

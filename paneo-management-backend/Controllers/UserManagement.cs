@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using paneo_management_backend.DB;
 using paneo_management_backend.DTOs;
+using paneo_management_backend.Helpers;
 
 [ApiController]
 [Route("api/v1/[controller]")]
@@ -45,5 +46,27 @@ public class UsersManagementController : ControllerBase
             .ToList();
 
         return Ok(all);
+    }
+
+    private static readonly string[] AllowedRoles = { "User", "Admin", "Scheduler" };
+
+    [Authorize(Policy = "AdminOnly")]
+    [HttpPut("{id}/role")]
+    public async Task<IActionResult> UpdateRole(string id, [FromBody] updateUserRoleDTO dto)
+    {
+        if (!AllowedRoles.Contains(dto.Role))
+            return BadRequest(new { message = "Invalid role" });
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user is null)
+            return NotFound(new { message = "User not found" });
+
+        if (user.Id == User.GetUserId() && dto.Role != "Admin")
+            return BadRequest(new { message = "You cannot remove your own admin role" });
+
+        user.Role = dto.Role;
+        await _db.SaveChangesAsync();
+
+        return Ok(new { user.Id, user.Role });
     }
 }
