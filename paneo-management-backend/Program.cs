@@ -144,6 +144,7 @@ builder.Services.AddAuthentication(options =>
                 return Task.CompletedTask;
             }
         };
+
     })
     // 5) BFF login: OIDC code flow + PKCE against Keycloak, result is stored in the cookie above.
     .AddOpenIdConnect(BffDefaults.KeyCloakScheme, o =>
@@ -182,6 +183,7 @@ builder.Services.AddAuthentication(options =>
             return Task.CompletedTask;
         };
         o.Events.OnRemoteFailure = RedirectToLoginWithError;
+        o.Events.OnTicketReceived = ctx => ProviderUserHelper.SaveProviderUserAsync(ctx, BffDefaults.KeyCloak);
     })
     // 6) BFF login: OIDC code flow + PKCE against Entra ID, result is stored in the cookie above.
     //    Own callback paths, so it does not collide with the Keycloak handler on /signin-oidc.
@@ -214,6 +216,8 @@ builder.Services.AddAuthentication(options =>
             return Task.CompletedTask;
         };
         o.Events.OnRemoteFailure = RedirectToLoginWithError;
+        o.Events.OnTicketReceived = ctx => ProviderUserHelper.SaveProviderUserAsync(ctx, BffDefaults.Entra);
+
     })
     // 7) Entra bearer tokens.
     .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"), jwtBearerScheme: "AzureAuth");

@@ -11,8 +11,6 @@ export default function Login() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
-    // ?error=... is set by the backend when the Keycloak/Entra login could not be started (config)
-    // or failed / was cancelled at the identity provider (remote)
     const [error, setError] = useState(() => {
         switch (searchParams.get("error")) {
             case null: return null;
@@ -57,25 +55,31 @@ export default function Login() {
     }, []);
 
     const inputClass =
-        "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-900 " +
-        "placeholder:text-slate-400 outline-none transition " +
-        "focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100";
+        "w-full rounded-xl border border-line bg-surface-subtle px-4 py-2.5 text-ink " +
+        "placeholder:text-ink-faint outline-none transition " +
+        "focus:border-primary focus:bg-surface focus:ring-4 focus:ring-primary-tint";
 
     const providerBtnClass =
-        "flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white " +
-        "px-4 py-2.5 font-medium text-slate-800 shadow-sm transition " +
-        "hover:bg-slate-50 hover:shadow focus:outline-none focus:ring-4 focus:ring-slate-100 " +
+        "flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface " +
+        "px-4 py-2.5 font-medium text-ink-body shadow-sm transition " +
+        "hover:bg-surface-subtle hover:shadow focus:outline-none focus:ring-4 focus:ring-line " +
+        "disabled:cursor-not-allowed disabled:opacity-60";
+
+    const primaryBtnClass =
+        "flex w-full items-center justify-center gap-3 rounded-xl bg-primary px-4 py-2.5 " +
+        "font-semibold text-on-primary shadow-sm transition hover:bg-primary-hover " +
+        "focus:outline-none focus:ring-4 focus:ring-primary-ring " +
         "disabled:cursor-not-allowed disabled:opacity-60";
 
     return (
         <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
             {/* Linke Seite: Login */}
-            <div className="flex items-center justify-center bg-white px-6 py-12">
+            <div className="flex items-center justify-center bg-surface px-6 py-12">
                 <div className="w-full max-w-sm">
-                    <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+                    <h1 className="text-3xl font-bold tracking-tight text-ink">
                         Willkommen zurück
                     </h1>
-                    <p className="mt-2 text-sm text-slate-500">
+                    <p className="mt-2 text-sm text-ink-muted">
                         Melde dich an, um Paneo Management zu öffnen.
                     </p>
 
@@ -111,7 +115,7 @@ export default function Login() {
                             </div>
 
                             {error && (
-                                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                                <p role="alert" className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">
                                     {error}
                                 </p>
                             )}
@@ -120,10 +124,7 @@ export default function Login() {
                                 id="login-jwt"
                                 type="submit"
                                 disabled={busy}
-                                className="flex w-full items-center justify-center gap-3 rounded-xl bg-blue-600 px-4 py-2.5
-                                        font-semibold text-white shadow-sm transition hover:bg-blue-700
-                                        focus:outline-none focus:ring-4 focus:ring-blue-200
-                                        disabled:cursor-not-allowed disabled:opacity-60"
+                                className={primaryBtnClass}
                             >
                                 <img src="/login.svg" alt="" width="22" height="22" className="brightness-0 invert" />
                                 {busy ? "Anmelden …" : "Sign in"}
@@ -131,10 +132,10 @@ export default function Login() {
                         </form>
 
                         {/* Trenner */}
-                        <div className="my-6 flex items-center gap-4 text-xs uppercase tracking-wider text-slate-400">
-                            <span className="h-px flex-1 bg-slate-200" />
+                        <div className="my-6 flex items-center gap-4 text-xs uppercase tracking-wider text-ink-muted">
+                            <span className="h-px flex-1 bg-line" />
                             oder
-                            <span className="h-px flex-1 bg-slate-200" />
+                            <span className="h-px flex-1 bg-line" />
                         </div>
 
                         {/* Provider-Buttons */}
@@ -172,7 +173,7 @@ export default function Login() {
                 />
             </div>
 
-            <span className="absolute left-5 bottom-5 text-gray-500">Version v26.10.1 - Niklas Herrmann</span>
+            <span className="absolute left-5 bottom-5 text-ink-muted">Version v26.10.1 - Niklas Herrmann</span>
         </div>
     );
 }
