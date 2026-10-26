@@ -1,0 +1,18 @@
+info:
+  name: UpdateRole KeyCloak Auth
+  type: http
+  seq: 6
+
+http:
+  method: PUT
+  url: "{{devURI}}/api/v1/UserManagement/{id}/role"
+  auth:
+    type: bearer
+    token: "{{devAuthKeyCloakToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

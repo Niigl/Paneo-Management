@@ -1,0 +1,18 @@
+info:
+  name: DeleteDevice KeyCloak Auth
+  type: http
+  seq: 9
+
+http:
+  method: DELETE
+  url: "{{devURI}}/api/v1/DeviceManagement/{id}/deleteDevice"
+  auth:
+    type: bearer
+    token: "{{devAuthKeyCloakToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
