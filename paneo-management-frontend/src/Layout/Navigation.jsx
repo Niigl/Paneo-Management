@@ -7,7 +7,7 @@ import { useUser } from "../Auth/UserContext";
 const NAV_ITEMS = [
     { to: "/", label: "Dashboard", icon: HomeIcon, end: true },
     { to: "/users", label: "User Management", icon: UsersIcon },
-    { to: "devices", label: "Device Management", icon: DeviceIcon },
+    { to: "/devices", label: "Device Management", icon: DeviceIcon },
 ];
 
 function linkClass({ isActive }) {
