@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import plugin from '@vitejs/plugin-react';
 import process from 'node:process';
+import tailwindcss from '@tailwindcss/vite'
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -15,7 +16,7 @@ export default defineConfig(({ mode }) => {
     };
 
     return {
-        plugins: [plugin()],
+        plugins: [plugin(), tailwindcss()],
         server: {
             port: 59862,
             proxy: {
