@@ -32,6 +32,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 }).AddEntityFrameworkStores<ApplicationDbContext>()
   .AddDefaultTokenProviders();
 
+builder.Services.AddScoped<IClaimsTransformation, DbRolesClaimsTransformation>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactDev", policy =>

@@ -33,6 +33,7 @@ namespace paneo_management_backend.Controllers
                 UserName = dto.Email,
                 FullName = dto.FullName,
                 Email = dto.Email,
+                Role = "User",
             };
 
             var result = await _userManager.CreateAsync(user, dto.Password);
