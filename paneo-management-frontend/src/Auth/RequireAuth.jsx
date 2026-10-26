@@ -3,15 +3,15 @@
 // the real protection is [Authorize] on your API.
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { getToken } from "./auth";
+import { getUser } from "./Auth";
 
 export default function RequireAuth({ children }) {
     const [state, setState] = useState("loading"); // loading | ok | no
     const location = useLocation();
 
     useEffect(() => {
-        getToken()
-            .then((token) => setState(token ? "ok" : "no"))
+        getUser()
+            .then((user) => setState(user ? "ok" : "no"))
             .catch(() => setState("no"));
     }, []);
 

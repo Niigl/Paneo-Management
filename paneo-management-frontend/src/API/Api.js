@@ -1,36 +1,32 @@
-// src/api.js
-// One client per API from apiConfig.js. The token is attached automatically.
+// src/API/Api.js
+// One client per API from apiConfig.js. Authentication is the BFF session cookie,
+// sent by the browser automatically.
 //
 // Usage:
-//   import { apis, api } from "./api";
+//   import { apis, api } from "./API/Api";
 //   api.get("/api/products")              // DEFAULT_API
 //   apis.reports.post("/api/run", { id }) // another API from apiConfig.js
 
-import { getToken, clearSession } from "../Auth/Auth";
 import { APIS, DEFAULT_API } from "../API/apiconfig";
 
 function createClient(apiKey) {
     const { baseUrl } = APIS[apiKey];
 
     async function request(method, path, body) {
-        const token = await getToken(apiKey);
-
         const res = await fetch(`${baseUrl}${path}`, {
             method,
+            credentials: "same-origin",
             headers: {
+                // required by the backend for cookie-authenticated, state-changing requests (CSRF)
+                "X-CSRF": "1",
                 ...(body !== undefined && { "Content-Type": "application/json" }),
-                ...(token && { Authorization: `Bearer ${token}` }),
             },
             body: body !== undefined ? JSON.stringify(body) : undefined,
         });
 
         if (res.status === 401) {
-            if (apiKey === DEFAULT_API) {
-                // main login is gone or rejected: start over
-                clearSession();
-                window.location.href = "/login";
-            }
-            // other APIs: don't log the user out, the token is probably not accepted there
+            // session is gone or expired: back to the login page
+            window.location.href = "/login";
             throw new Error(`Unauthorized (API "${apiKey}")`);
         }
 

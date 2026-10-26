@@ -1,40 +1,39 @@
 // src/Login.jsx
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { loginLocal, loginWith } from "../../Auth/Auth";
-import { PROVIDERS } from "../../API/apiconfig";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { login, loginLocal } from "../../Auth/Auth";
 
 export default function Login() {
-    const [username, setUsername] = useState("");
-    const [password, setPassword] = useState("");
-    const [error, setError] = useState(null);
-    const [busy, setBusy] = useState(false);
-
-    const navigate = useNavigate();
     const location = useLocation();
-    // Where the user wanted to go before being sent to /login
-    const returnTo = location.state?.from?.pathname ?? "/";
+    const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [busy, setBusy] = useState(false);
+    // ?error=... is set by the backend when the Keycloak/Entra login could not be started (config)
+    // or failed / was cancelled at the identity provider (remote)
+    const [error, setError] = useState(() => {
+        switch (searchParams.get("error")) {
+            case null: return null;
+            case "config": return "Sign-in is not configured correctly. Please contact an administrator.";
+            default: return "Sign-in failed. Please try again.";
+        }
+    });
 
-    async function submitLocal(e) {
+    // Where the user wanted to go before being sent to /login
+    const from = location.state?.from;
+    const returnTo = from ? `${from.pathname}${from.search ?? ""}` : "/";
+
+    async function onSubmit(e) {
         e.preventDefault();
-        setError(null);
         setBusy(true);
+        setError(null);
         try {
-            await loginLocal(username, password);
+            await loginLocal(email, password);
             navigate(returnTo, { replace: true });
         } catch (err) {
             setError(err.message);
-        } finally {
             setBusy(false);
-        }
-    }
-
-    async function submitOidc(provider) {
-        setError(null);
-        try {
-            await loginWith(provider, returnTo); // redirects away from the app
-        } catch (err) {
-            setError(err.message);
         }
     }
 
@@ -42,43 +41,36 @@ export default function Login() {
         <div style={{ maxWidth: 360, margin: "80px auto", display: "grid", gap: 16 }}>
             <h1>Sign in</h1>
 
-            {PROVIDERS.local.enabled && (
-                <form onSubmit={submitLocal} style={{ display: "grid", gap: 8 }}>
-                    <input
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder="Username"
-                        autoComplete="username"
-                        required
-                    />
-                    <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Password"
-                        autoComplete="current-password"
-                        required
-                    />
-                    <button type="submit" disabled={busy}>
-                        {busy ? "Signing in..." : "Sign in"}
-                    </button>
-                </form>
-            )}
-
-            {PROVIDERS.local.enabled && (PROVIDERS.entra.enabled || PROVIDERS.keycloak.enabled) && <hr />}
-
-            {PROVIDERS.entra.enabled && (
-                <button type="button" onClick={() => submitOidc("entra")}>
-                    Sign in with Microsoft
+            <form onSubmit={onSubmit} style={{ display: "grid", gap: 8 }}>
+                <input
+                    type="email"
+                    placeholder="Email"
+                    autoComplete="username"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                />
+                <input
+                    type="password"
+                    placeholder="Password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                />
+                <button type="submit" disabled={busy}>
+                    Sign in
                 </button>
-            )}
-            {PROVIDERS.keycloak.enabled && (
-                <button type="button" onClick={() => submitOidc("keycloak")}>
-                    Sign in with Keycloak
-                </button>
-            )}
+            </form>
 
-            {error && <p style={{ color: "crimson" }}>{error}</p>}
+            {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
+
+            <button type="button" onClick={() => login("keycloak", returnTo)}>
+                Sign in with Keycloak
+            </button>
+            <button type="button" onClick={() => login("entra", returnTo)}>
+                Sign in with Microsoft
+            </button>
         </div>
     );
 }
