@@ -59,7 +59,7 @@ namespace paneo_management_backend.Controllers
                 DeviceOS = device.DeviceOS,
             };
 
-            return CreatedAtAction(nameof(AddNewDevice), new { id = device.Id }, result);
+            return StatusCode(StatusCodes.Status201Created, result);
         }
 
         [Authorize(Policy = "AdminOnly")]
