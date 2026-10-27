@@ -1,0 +1,30 @@
+services:
+  garage:
+    image: dxflrs/garage:v2.5.0
+    container_name: s3-garage
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - ./garage-meta:/var/lib/garage/meta
+      - ./garage-data:/var/lib/garage/data
+    ports:
+      - "127.0.0.1:3900:3900"   # S3-API, nur lokal erreichbar. Admin-API (3903) bleibt intern.
+
+  garage-init:
+    container_name: paneo-seeder
+    build:
+      context: ../paneo-management-seeder
+      dockerfile: Dockerfile
+    depends_on:
+      - garage
+    restart: "no"
+    environment:
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      GARAGE_BUCKET: ${GARAGE_BUCKET}
+      GARAGE_ACCESS_KEY_ID: ${GARAGE_ACCESS_KEY_ID}
+      GARAGE_SECRET_ACCESS_KEY: ${GARAGE_SECRET_ACCESS_KEY}
+      GARAGE_CAPACITY_BYTES: ${GARAGE_CAPACITY_BYTES}
+      GARAGE_CONTAINER_NAME: ${GARAGE_CONTAINER_NAME}

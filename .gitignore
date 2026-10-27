@@ -8,6 +8,10 @@
 *.userosscache
 *.sln.docstates
 
+Docker/garage-data
+Docker/garage-meta
+Docker/.env
+
 # Build results
 [Bb]in/
 [Oo]bj/
