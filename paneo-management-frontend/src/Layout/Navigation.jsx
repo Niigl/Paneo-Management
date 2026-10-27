@@ -8,6 +8,7 @@ const NAV_ITEMS = [
     { to: "/", label: "Dashboard", icon: HomeIcon, end: true },
     { to: "/users", label: "User Management", icon: UsersIcon },
     { to: "/devices", label: "Device Management", icon: DeviceIcon },
+    { to: "/files", label: "Dateien", icon: FolderIcon },
 ];
 
 function linkClass({ isActive }) {
@@ -110,4 +111,12 @@ function DeviceIcon() {
             <path d="M4,6H20V16H4M20,18A2,2 0 0,0 22,16V6C22,4.89 21.1,4 20,4H4C2.89,4 2,4.89 2,6V16A2,2 0 0,0 4,18H0V20H24V18H20Z" />
         </Icon>
     )
+}
+
+function FolderIcon() {
+    return (
+        <Icon>
+            <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
+        </Icon>
+    );
 }

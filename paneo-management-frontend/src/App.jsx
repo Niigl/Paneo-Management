@@ -3,6 +3,7 @@ import Login from './Pages/Login/Login'
 import Dashboard from './Pages/Dashboard/Dashboard'
 import UserManagement from './Pages/UserManagement/UserManagement'
 import DeviceManagement from "./Pages/DeviceManagement/DeviceManagement"
+import FileExplorer from './Pages/FileExplorer/FileExplorer'
 import Layout from './Layout/Layout'
 import RequireAuth from './Auth/RequireAuth'
 
@@ -21,6 +22,7 @@ function App() {
                 <Route index element={<Dashboard />} />
                 <Route path="users" element={<UserManagement />} />
                 <Route path="devices" element={<DeviceManagement />} />
+                <Route path="files" element={<FileExplorer />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

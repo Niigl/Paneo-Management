@@ -12,6 +12,8 @@ using Microsoft.IdentityModel.Tokens;
 using paneo_management_backend.DB;
 using paneo_management_backend.Helpers;
 using paneo_management_backend.Model;
+using Amazon.Runtime;
+using Amazon.S3;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,6 +22,26 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddSingleton<IAmazonS3>(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+
+    var credentials = new BasicAWSCredentials(
+        config["S3:AccessKeyId"],
+        config["S3:SecretAccessKey"]);
+
+    var s3Config = new AmazonS3Config
+    {
+        ServiceURL = config["S3:ServiceUrl"],
+        ForcePathStyle = true,
+        AuthenticationRegion = config["AWS:Region"],
+        RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+        ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
+    };
+
+    return new AmazonS3Client(credentials, s3Config);
+});
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {

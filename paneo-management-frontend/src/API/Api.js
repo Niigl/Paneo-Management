@@ -13,19 +13,22 @@ function createClient(apiKey) {
     const { baseUrl } = APIS[apiKey];
 
     async function request(method, path, body) {
+        const isForm = body instanceof FormData;
+
         const res = await fetch(`${baseUrl}${path}`, {
             method,
             credentials: "same-origin",
             headers: {
-                // required by the backend for cookie-authenticated, state-changing requests (CSRF)
                 "X-CSRF": "1",
-                ...(body !== undefined && { "Content-Type": "application/json" }),
+                ...(body !== undefined && !isForm && { "Content-Type": "application/json" }),
             },
-            body: body !== undefined ? JSON.stringify(body) : undefined,
+            body:
+                body === undefined ? undefined
+                    : isForm ? body
+                        : JSON.stringify(body),
         });
 
         if (res.status === 401) {
-            // session is gone or expired: back to the login page
             window.location.href = "/login";
             throw new Error(`Unauthorized (API "${apiKey}")`);
         }
