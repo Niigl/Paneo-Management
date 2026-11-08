@@ -28,3 +28,13 @@ services:
       GARAGE_SECRET_ACCESS_KEY: ${GARAGE_SECRET_ACCESS_KEY}
       GARAGE_CAPACITY_BYTES: ${GARAGE_CAPACITY_BYTES}
       GARAGE_CONTAINER_NAME: ${GARAGE_CONTAINER_NAME}
+
+  certification-init:
+    container_name: paneo-cert-seeder
+    image: paneo-certification-seeder:1.0
+    restart: "no"
+    environment:
+      RootKey: ${RootKey}
+      RootCA: ${RootCA}
+    volumes:
+      - ./certs:/cert
