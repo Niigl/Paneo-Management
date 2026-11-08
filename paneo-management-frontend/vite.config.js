@@ -22,8 +22,6 @@ export default defineConfig(({ mode }) => {
             proxy: {
                 '/api': backend,
                 '/auth': backend,
-                // Keycloak and Entra OIDC callbacks (Entra uses the "-entra" paths;
-                // the proxy matches by prefix, so these two entries cover both)
                 '/signin-oidc': backend,
                 '/signout-callback-oidc': backend,
                 '/signout-oidc': backend,

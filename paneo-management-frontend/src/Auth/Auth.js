@@ -1,10 +1,3 @@
-// src/Auth/Auth.js
-// Login via the backend (BFF). Keycloak and Entra run as OIDC flows in the backend,
-// local users are checked against ASP.NET Identity. Every way ends in the same
-// HttpOnly session cookie; nothing here stores or reads a token.
-
-// Starts an OIDC login ("keycloak" | "entra"): full page navigation, the backend
-// redirects to the identity provider and comes back to `returnTo` with the session cookie set.
 export function login(provider, returnTo = "/") {
     window.location.href = `/auth/login/${provider}?returnUrl=${encodeURIComponent(returnTo)}`;
 }

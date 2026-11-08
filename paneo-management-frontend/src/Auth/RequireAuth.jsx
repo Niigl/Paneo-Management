@@ -1,6 +1,3 @@
-// src/RequireAuth.jsx
-// Wrap any page that needs a login. This is only for the UI:
-// the real protection is [Authorize] on your API.
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { getUser } from "./Auth";

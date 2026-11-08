@@ -1,4 +1,5 @@
 ﻿using System.Security.Claims;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
@@ -14,6 +15,8 @@ using paneo_management_backend.Helpers;
 using paneo_management_backend.Model;
 using Amazon.Runtime;
 using Amazon.S3;
+using Microsoft.AspNetCore.DataProtection;
+using paneo_management_backend.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,6 +58,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
   .AddDefaultTokenProviders();
 
 builder.Services.AddScoped<IClaimsTransformation, DbRolesClaimsTransformation>();
+builder.Services.AddScoped<CaService>();
 
 builder.Services.AddCors(options =>
 {
@@ -254,6 +258,26 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("SchedulerOnly", policy => policy.RequireRole("Scheduler", "Admin"));
 });
 
+var keysFolder = builder.Configuration["DataProtection:KeysFolder"]
+                 ?? throw new InvalidOperationException("DataProtection:KeysFolder fehlt");
+Directory.CreateDirectory(keysFolder);
+
+var dp = builder.Services.AddDataProtection()
+    .SetApplicationName("paneo-management")
+    .PersistKeysToFileSystem(new DirectoryInfo(keysFolder));
+
+if (builder.Environment.IsDevelopment() && OperatingSystem.IsWindows())
+{
+    dp.ProtectKeysWithDpapi();
+}
+else
+{
+    var pfxPassword = File.ReadAllText(builder.Configuration["DataProtection:KeysFolder"]!).Trim();
+    var dpCert = X509CertificateLoader.LoadPkcs12FromFile(
+        builder.Configuration["DataProtection:CertPath"]!, pfxPassword);
+    dp.ProtectKeysWithCertificate(dpCert);
+}
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -268,6 +292,20 @@ using (var scope = app.Services.CreateScope())
     {
         if (!await roleManager.RoleExistsAsync(role))
             await roleManager.CreateAsync(new IdentityRole(role));
+    }
+
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var ca = scope.ServiceProvider.GetRequiredService<CaService>();
+
+    if (!await db.CaCertificates.AnyAsync(x => x.IsActive))
+    {
+        var folder = app.Configuration["CA:CertFolder"];
+        if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
+            await ca.ImportCaAsync(folder);
+        else
+        {
+            throw new Exception("Bitte starte die Anwendung nochmals neu, oder pruefe den Cert Seeder");
+        }
     }
 }
 

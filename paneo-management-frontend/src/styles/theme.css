@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("../assets/fonts/JetBrainsMono-VariableFont_wght.ttf") format("truetype");
+    font-weight: 100 800;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("../assets/fonts/JetBrainsMono-Italic-VariableFont_wght.ttf") format("truetype");
+    font-weight: 100 800;
+    font-style: italic;
+    font-display: swap;
+}
+
+@theme inline {
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-fg: var(--fg);
+    --color-muted: var(--muted);
+    --color-border: var(--border);
+    --color-primary: var(--primary);
+    --color-primary-fg: var(--primary-fg);
+    --color-accent: var(--accent);
+    --color-danger: var(--danger);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --font-sans: "JetBrains Mono", var(--font-mono);
+    --font-heading: "JetBrains Mono", var(--font-mono);
+
+    --radius-card: 0.75rem;
+    --radius-button: 0.5rem;
+}
+
+/* Light (Default) */
+:root {
+    --bg: #ffffff;
+    --surface: #E9ECEF;
+    --fg: #0d1b2a;
+    --muted: #778da9;
+    --border: #f8f9fa;
+    --primary: #000000;
+    --primary-fg: #ffffff;
+    --accent: #013a63;
+    --danger: #e8083e;
+    --warning: #fb8d1a;
+    --success: #02864A;
+}
+
+/* Dark */
+[data-theme="dark"] {
+    --bg: #0d1b2a;
+    --surface: #1b263b;
+    --fg: #e0e1dd;
+    --muted: #8fa3bd;
+    --border: #2e3d57;
+    --primary: #ffffff;
+    --primary-fg: #0d1b2a;
+    --accent: #5aa9e6;
+    --danger: #ff5c7c;
+    --warning: #fdae4b;
+    --success: #34c47c;
+}

@@ -12,6 +12,9 @@ namespace paneo_management_backend.DB
 
         public DbSet<Devices> Devices => Set<Devices>();
 
+        public DbSet<Worker> Workers => Set<Worker>();
+        public DbSet<CaCertificate> CaCertificates => Set<CaCertificate>();
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -39,6 +42,61 @@ namespace paneo_management_backend.DB
                 e.HasIndex(x => new {x.Id}).IsUnique();
             });
 
+            builder.Entity<Worker>(e =>
+            {
+                e.ToTable("Workers");
+                e.HasKey(x => x.Id);
+
+                e.Property(x => x.RequestId).IsRequired();
+                e.HasIndex(x => x.RequestId).IsUnique();
+
+                e.Property(x => x.WorkerName).IsRequired().HasMaxLength(100);
+                e.Property(x => x.WorkerIp).IsRequired().HasMaxLength(45);
+                e.Property(x => x.CsrPem).IsRequired().HasMaxLength(4096);
+                e.Property(x => x.WorkerFingerprint).IsRequired().HasMaxLength(32);
+                e.Property(x => x.PollSecretHash).IsRequired().HasMaxLength(32);
+
+                e.Property(x => x.Status)
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasConversion<string>()
+                    .HasDefaultValue(WorkerStatus.Pending);
+                e.HasIndex(x => x.Status);
+
+                e.Property(x => x.CertPem).HasMaxLength(8192);
+                e.Property(x => x.CertThumbprint).HasMaxLength(64);
+                e.Property(x => x.CertSerial).HasMaxLength(64);
+                e.HasIndex(x => x.CertThumbprint).IsUnique();
+
+                e.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("now()");
+                e.Property(x => x.ExpiresAt).IsRequired();
+                e.HasIndex(x => x.ExpiresAt);
+
+                e.Property(x => x.ApprovedBy).HasMaxLength(100);
+                e.Property(x => x.RevokeReason).HasMaxLength(500);
+
+                e.Property(x => x.RejectAt).HasMaxLength(100);
+                e.Property(x => x.RejectReason).HasMaxLength(500);
+
+                e.Property(x => x.Version).IsRowVersion();
+
+            });
+
+            builder.Entity<CaCertificate>(e =>
+            {
+                e.ToTable("CaCertificates");
+                e.HasKey(x => x.Id);
+
+                e.Property(x => x.CertPem).IsRequired().HasMaxLength(8192);
+                e.Property(x => x.EncryptedKey).IsRequired();
+                e.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("now()");
+                e.Property(x => x.NotAfter).IsRequired();
+                e.Property(x => x.IsActive).IsRequired().HasDefaultValue(true);
+
+                e.HasIndex(x => x.IsActive)
+                    .IsUnique()
+                    .HasFilter("\"IsActive\" = true");
+            });
         }
     }
 }
