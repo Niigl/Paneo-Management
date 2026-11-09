@@ -9,6 +9,7 @@ const NAV_ITEMS = [
     { to: "/users", label: "User Management", icon: UsersIcon },
     { to: "/devices", label: "Device Management", icon: DeviceIcon },
     { to: "/files", label: "Dateien", icon: FolderIcon },
+    { to: "/workers", label: "Worker", icon: FolderIcon },
 ];
 
 function linkClass({ isActive }) {

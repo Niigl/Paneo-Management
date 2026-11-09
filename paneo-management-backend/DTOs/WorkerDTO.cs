@@ -3,10 +3,10 @@
 namespace paneo_management_backend.DTOs
 {
     public record HelloRequest(
-        [property: Required, StringLength(100, MinimumLength = 1)]
+        [Required, StringLength(100, MinimumLength = 1)]
         string WorkerName,
 
-        [property: Required, StringLength(4096)]
+        [Required, StringLength(4096)]
         string CsrPem
     );
 

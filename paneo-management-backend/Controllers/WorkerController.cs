@@ -1,12 +1,14 @@
-﻿using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using paneo_management_backend.DB;
 using paneo_management_backend.DTOs;
 using paneo_management_backend.Model;
 using paneo_management_backend.Services;
+using System.Net.NetworkInformation;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
 
 namespace paneo_management_backend.Controllers
 {
@@ -128,7 +130,21 @@ namespace paneo_management_backend.Controllers
             var notBefore = DateTimeOffset.UtcNow.AddMinutes(-5);
             var notAfter = DateTimeOffset.UtcNow.AddDays(30);
 
-            using var cert = req.Create(ca, notBefore, notAfter, serial);
+            req.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(req.PublicKey, false));
+            req.CertificateExtensions.Add(
+                X509AuthorityKeyIdentifierExtension.CreateFromCertificate(
+                    ca, includeKeyIdentifier: true, includeIssuerAndSerial: false));
+
+            using var caEc = ca.GetECDsaPrivateKey();
+            using var caRsa = caEc is null ? ca.GetRSAPrivateKey() : null;
+
+            X509SignatureGenerator generator = caEc is not null
+                ? X509SignatureGenerator.CreateForECDsa(caEc)
+                : X509SignatureGenerator.CreateForRSA(
+                    caRsa ?? throw new InvalidOperationException("CA hat keinen privaten Schlüssel"),
+                    RSASignaturePadding.Pkcs1);
+
+            using var cert = req.Create(ca.SubjectName, generator, notBefore, notAfter, serial);
 
             worker.CertPem = cert.ExportCertificatePem();
             worker.CertThumbprint = cert.Thumbprint;
@@ -147,7 +163,7 @@ namespace paneo_management_backend.Controllers
                 return Conflict("Worker was change by someone else, please reload");
             }
 
-            return Ok();
+            return Ok(new { requestId = worker.RequestId, status = worker.Status.ToString() });
         }
 
         [HttpPost("{requestId:guid}/reject")]
@@ -155,6 +171,8 @@ namespace paneo_management_backend.Controllers
         public async Task<IActionResult> Reject(Guid requestId, [FromBody] RejectWorker dto)
         {
             var worker = await _db.Workers.SingleOrDefaultAsync(x => x.RequestId == requestId);
+
+            if (worker == null) return NotFound();
 
             if (worker.Status != WorkerStatus.Pending)
                 return Conflict($"Request is {worker.Status}, not Pending");
@@ -179,8 +197,41 @@ namespace paneo_management_backend.Controllers
                 return Conflict("Worker was change by someone else, please reload");
             }
 
-            return Ok();
+            return Ok(new { requestId = worker.RequestId, status = worker.Status.ToString() });
 
+        }
+
+        [HttpGet("Request/{requestId:guid}")]
+        public async Task<IActionResult> GetRequest(
+            Guid requestId,
+            [FromHeader(Name = "X-Poll-Secret")] string? pollSecret)
+        {
+            if (string.IsNullOrWhiteSpace(pollSecret) || pollSecret.Length > 128)
+                return Unauthorized();
+
+            var worker = await _db.Workers
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.RequestId == requestId);
+
+            var provided = SHA256.HashData(Encoding.UTF8.GetBytes(pollSecret));
+            var expected = worker?.PollSecretHash ?? new byte[32];
+            var valid = CryptographicOperations.FixedTimeEquals(provided, expected);
+
+            if (worker is null || !valid)
+                return NotFound();
+
+            if (worker.Status != WorkerStatus.Approved)
+                return Ok(new PollResponse(worker.Status.ToString(), null, null));
+
+            if (string.IsNullOrEmpty(worker.CertPem))
+                return StatusCode(StatusCodes.Status500InternalServerError, "Approved, but certificate missing");
+
+            using var ca = await _ca.LoadCaActiveAsync();
+            return Ok(new PollResponse(
+                "Approved",
+                ca.ExportCertificatePem(),
+                worker.CertPem)
+            );
         }
 
     }

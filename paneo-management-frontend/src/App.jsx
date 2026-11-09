@@ -6,6 +6,7 @@ import DeviceManagement from "./Pages/DeviceManagement/DeviceManagement"
 import FileExplorer from './Pages/FileExplorer/FileExplorer'
 import Layout from './Layout/Layout'
 import RequireAuth from './Auth/RequireAuth'
+import Worker from './Pages/Worker/Worker';
 
 function App() {
     return (
@@ -23,6 +24,7 @@ function App() {
                 <Route path="users" element={<UserManagement />} />
                 <Route path="devices" element={<DeviceManagement />} />
                 <Route path="files" element={<FileExplorer />} />
+                <Route path="workers" element={<Worker />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

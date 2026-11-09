@@ -30,6 +30,7 @@
     <Folder Include="public\" />
     <Folder Include="src\API\" />
     <Folder Include="src\Pages\Dashboard\" />
+    <Folder Include="src\Pages\Worker\" />
     <Folder Include="src\Services\" />
     <Folder Include="src\Pages\Login\" />
   </ItemGroup>
