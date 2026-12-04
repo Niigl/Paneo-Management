@@ -28,4 +28,10 @@ namespace paneo_management_backend.DTOs
     {
         public string RejectReason { get; set; } = string.Empty;
     }
+
+    public class RemoveWorker
+    {
+        public int Id { get; set; }
+        public string WorkerName { get; set; } = string.Empty;
+    }
 }

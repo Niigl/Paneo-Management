@@ -23,7 +23,7 @@ export default function Worker() {
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState("all");
     const [query, setQuery] = useState("");
-    const [dialog, setDialog] = useState(null); // { type: "approve" | "reject", worker }
+    const [dialog, setDialog] = useState(null); // { type: "approve" | "reject" | "delete", worker }
     const rootRef = useRef(null);
 
     const loadWorkers = useCallback(() => {
@@ -61,8 +61,10 @@ export default function Worker() {
         setBusyId(worker.requestId);
         setNotice(null);
         try {
-            await action();
-            setNotice({ type: "success", text: successText });
+            const result = await action();
+            // successText darf ein String sein oder eine Funktion, die die API-Antwort bekommt
+            const text = typeof successText === "function" ? successText(result) : successText;
+            setNotice({ type: "success", text });
             setDialog(null);
         } catch (e) {
             setNotice({ type: "error", text: errorText(e, "Aktion fehlgeschlagen.") });
@@ -78,6 +80,13 @@ export default function Worker() {
 
     const reject = (w, reason) =>
         runAction(w, () => workerService.rejectWorker(w.requestId, reason), `„${w.workerName}“ wurde abgelehnt.`);
+
+    const remove = (w) =>
+        runAction(w, () => workerService.deleteWorker(w.id), (res) => {
+            // Je nach api-Wrapper kommt das DTO direkt zurück oder steckt in res.data (axios)
+            const data = res?.data ?? res ?? {};
+            return `„${data.workerName ?? w.workerName}“ (Id ${data.id ?? w.id}) wurde gelöscht.`;
+        });
 
     const counts = useMemo(() => {
         const c = { all: workers?.length ?? 0 };
@@ -227,6 +236,7 @@ export default function Worker() {
                                                 busy={busyId === w.requestId}
                                                 onApprove={() => setDialog({ type: "approve", worker: w })}
                                                 onReject={() => setDialog({ type: "reject", worker: w })}
+                                                onDelete={() => setDialog({ type: "delete", worker: w })}
                                             />
                                         ))}
                                     </tbody>
@@ -251,6 +261,14 @@ export default function Worker() {
                     busy={busyId === dialog.worker.requestId}
                     onCancel={() => setDialog(null)}
                     onConfirm={(reason) => reject(dialog.worker, reason)}
+                />
+            )}
+            {dialog?.type === "delete" && (
+                <DeleteDialog
+                    worker={dialog.worker}
+                    busy={busyId === dialog.worker.requestId}
+                    onCancel={() => setDialog(null)}
+                    onConfirm={() => remove(dialog.worker)}
                 />
             )}
         </section>
@@ -329,7 +347,7 @@ function PendingCard({ worker: w, busy, onApprove, onReject }) {
     );
 }
 
-function WorkerRow({ worker: w, busy, onApprove, onReject }) {
+function WorkerRow({ worker: w, busy, onApprove, onReject, onDelete }) {
     const s = statusOf(w.status);
     return (
         <tr className="transition-colors hover:bg-fg/[0.02]">
@@ -357,9 +375,12 @@ function WorkerRow({ worker: w, busy, onApprove, onReject }) {
                         <IconButton label="Freigeben" onClick={onApprove} disabled={busy}><CheckIcon /></IconButton>
                     </div>
                 ) : (
-                    <span className="text-xs text-muted" title={formatDateTime(w.createdAt)}>
-                        seit {new Date(w.registeredAt ?? w.createdAt).toLocaleDateString("de-DE")}
-                    </span>
+                    <div className="flex items-center justify-end gap-3">
+                        <span className="text-xs text-muted" title={formatDateTime(w.createdAt)}>
+                            seit {new Date(w.registeredAt ?? w.createdAt).toLocaleDateString("de-DE")}
+                        </span>
+                        <IconButton label="Löschen" onClick={onDelete} disabled={busy} danger><TrashIcon /></IconButton>
+                    </div>
                 )}
             </td>
         </tr>
@@ -536,6 +557,31 @@ function RejectDialog({ worker, busy, onCancel, onConfirm }) {
     );
 }
 
+function DeleteDialog({ worker, busy, onCancel, onConfirm }) {
+    return (
+        <Dialog title="Worker löschen?" onCancel={onCancel}>
+            <p className="mt-2 text-sm text-muted">
+                Der Worker wird dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.
+            </p>
+            <WorkerSummary worker={worker} />
+            <div className="mt-6 flex justify-end gap-2">
+                <button type="button" onClick={onCancel} className="cursor-pointer rounded-button px-4 py-2 text-sm font-medium text-muted hover:text-fg">
+                    Abbrechen
+                </button>
+                <button
+                    type="button"
+                    onClick={onConfirm}
+                    disabled={busy}
+                    autoFocus
+                    className="cursor-pointer rounded-button bg-danger px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                >
+                    {busy ? "Wird gelöscht…" : "Löschen"}
+                </button>
+            </div>
+        </Dialog>
+    );
+}
+
 function Skeleton() {
     return (
         <div className="animate-pulse space-y-8" aria-busy="true" aria-label="Lädt">
@@ -574,4 +620,7 @@ function XIcon() {
 }
 function CopyIcon() {
     return <Svg size={14}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></Svg>;
+}
+function TrashIcon() {
+    return <Svg><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></Svg>;
 }

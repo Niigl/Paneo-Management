@@ -5,7 +5,6 @@ using paneo_management_backend.DB;
 using paneo_management_backend.DTOs;
 using paneo_management_backend.Model;
 using paneo_management_backend.Services;
-using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -232,6 +231,30 @@ namespace paneo_management_backend.Controllers
                 ca.ExportCertificatePem(),
                 worker.CertPem)
             );
+        }
+
+        [HttpDelete("Delete/{id}")]
+        public async Task<IActionResult> DeleteWorker(int id)
+        {
+            var db = _db.Workers;
+
+            var worker = await db
+                .FirstOrDefaultAsync(x => x.Id == id);
+
+            if (worker is null)
+            {
+                return NotFound();
+            }
+
+            db.Remove(worker);
+
+            await _db.SaveChangesAsync();
+
+            return Ok(new RemoveWorker
+            {
+                Id = worker.Id,
+                WorkerName = worker.WorkerName
+            });
         }
 
     }

@@ -1,0 +1,18 @@
+info:
+  name: Delete Worker KeyCloak Auth
+  type: http
+  seq: 2
+
+http:
+  method: DELETE
+  url: "{{devURI}}/api/v1/worker/Delete/1"
+  auth:
+    type: bearer
+    token: "{{devAuthKeyCloakToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

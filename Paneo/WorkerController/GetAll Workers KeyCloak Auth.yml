@@ -1,0 +1,18 @@
+info:
+  name: GetAll Workers KeyCloak Auth
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{devURI}}/api/v1/worker/GetWorker"
+  auth:
+    type: bearer
+    token: "{{devAuthKeyCloakToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
