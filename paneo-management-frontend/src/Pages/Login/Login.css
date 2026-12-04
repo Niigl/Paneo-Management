@@ -1,0 +1,16 @@
+/* Dezentes Punkt-Raster mit weichem Akzent-Glow hinter dem Formular */
+.login-backdrop {
+    background-image:
+        radial-gradient(circle at 80% 10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 45%),
+        radial-gradient(color-mix(in srgb, var(--fg) 8%, transparent) 1px, transparent 1px);
+    background-size: auto, 22px 22px;
+}
+
+.login-backdrop::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    /* Raster zu den Rändern ausblenden */
+    background: radial-gradient(ellipse at center, transparent 30%, var(--bg) 85%);
+}

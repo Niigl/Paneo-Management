@@ -1,8 +1,46 @@
-// src/Login.jsx
+// src/Pages/Login/Login.jsx
 import { useState, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { login, loginLocal } from "../../Auth/Auth";
 import { gsap } from "gsap";
+import "./Login.css";
+
+function MailIcon(props) {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="m3 7 9 6 9-6" />
+        </svg>
+    );
+}
+
+function LockIcon(props) {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+    );
+}
+
+function EyeIcon({ off, ...props }) {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            {off && <path d="M3 3l18 18" />}
+        </svg>
+    );
+}
+
+function Spinner(props) {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" {...props}>
+            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+    );
+}
 
 export default function Login() {
     const location = useLocation();
@@ -10,6 +48,7 @@ export default function Login() {
     const [searchParams] = useSearchParams();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(() => {
         switch (searchParams.get("error")) {
@@ -23,8 +62,7 @@ export default function Login() {
     const from = location.state?.from;
     const returnTo = from ? `${from.pathname}${from.search ?? ""}` : "/";
 
-    // Wrapper um Formular, Trenner und Provider-Buttons
-    const contentRef = useRef(null);
+    const rootRef = useRef(null);
 
     async function onSubmit(e) {
         e.preventDefault();
@@ -41,97 +79,196 @@ export default function Login() {
 
     useLayoutEffect(() => {
         const ctx = gsap.context(() => {
-            gsap.from(contentRef.current.children, {
-                y: 40,
+            gsap.from(".login-hero-img", {
+                scale: 1.08,
+                duration: 1.6,
+                ease: "power2.out",
+            });
+            gsap.from(".login-hero-text > *", {
+                y: 24,
                 opacity: 0,
-                duration: 0.7,
+                duration: 0.8,
                 ease: "power3.out",
-                stagger: 0.15,
+                stagger: 0.12,
+                delay: 0.3,
+            });
+            gsap.from(".login-stagger > *", {
+                y: 24,
+                opacity: 0,
+                duration: 0.6,
+                ease: "power3.out",
+                stagger: 0.08,
                 delay: 0.1,
             });
-        }, contentRef);
+        }, rootRef);
 
         return () => ctx.revert();
     }, []);
 
+    const inputClass =
+        "w-full rounded-button border border-fg/10 bg-bg py-3 pl-11 pr-4 text-sm text-fg " +
+        "placeholder:text-muted/70 outline-none transition " +
+        "focus:border-accent focus:ring-4 focus:ring-accent/15";
+
+    const providerClass =
+        "flex w-full items-center justify-center gap-3 rounded-button border border-fg/10 bg-bg " +
+        "px-4 py-3 text-sm font-medium text-fg transition cursor-pointer " +
+        "hover:border-fg/25 hover:bg-surface/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/15";
+
     return (
-        <div>
-            <h1 className="text-fg font-mono text-4xl">
-                Paneo
-            </h1>
+        <div ref={rootRef} className="grid min-h-screen w-full bg-bg text-fg lg:grid-cols-[1.1fr_1fr]">
 
-            <div ref={contentRef}>
-                <form onSubmit={onSubmit}>
-                    <div>
-                        <label htmlFor="email">Email</label>
-                        <input
-                            id="email"
-                            type="email"
-                            placeholder="Email"
-                            autoComplete="username"
-                            required
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                        />
+            {/* Hero / Bildseite */}
+            <aside className="relative hidden overflow-hidden lg:block">
+                <img
+                    src="/login-screen-image.jpg"
+                    alt=""
+                    className="login-hero-img absolute inset-0 h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0d1b2a]/90 via-[#0d1b2a]/40 to-[#0d1b2a]/10" />
+
+                <div className="relative flex h-full flex-col justify-between p-12 text-white">
+                    <div className="flex items-center gap-3">
+                        <span className="grid h-10 w-10 place-items-center rounded-button bg-white/90 backdrop-blur">
+                            <img src="/paneo-logo.png" alt="" className="h-6 w-6" />
+                        </span>
+                        <span className="text-lg font-semibold tracking-tight">Paneo</span>
                     </div>
 
-                    <div>
-                        <label htmlFor="password">Password</label>
-                        <input
-                            id="password"
-                            type="password"
-                            placeholder="Password"
-                            autoComplete="current-password"
-                            required
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                        />
-                    </div>
-
-                    {error && (
-                        <p role="alert">
-                            {error}
+                    <div className="login-hero-text max-w-md space-y-4">
+                        <h2 className="text-4xl font-semibold leading-tight tracking-tight">
+                            Plan, publish and manage your content in one place.
+                        </h2>
+                        <p className="text-sm text-white/70">
+                            Sign in to continue to your workspace.
                         </p>
-                    )}
-
-                    <button
-                        id="login-jwt"
-                        type="submit"
-                        disabled={busy}
-                    >
-                        <img src="/login.svg" alt="" width="22" height="22" />
-                        {busy ? "Anmelden …" : "Sign in"}
-                    </button>
-                </form>
-
-                {/* Trenner */}
-                <div>
-                    <span />
-                    oder
-                    <span />
+                    </div>
                 </div>
+            </aside>
 
-                {/* Provider-Buttons */}
-                <div>
-                    <button
-                        id="login-keycloak"
-                        type="button"
-                        onClick={() => login("keycloak", returnTo)}
-                    >
-                        <img src="/keycloak.svg" alt="" width="22" height="22" />
-                        Sign in with Keycloak
-                    </button>
+            {/* Formularseite */}
+            <main className="login-backdrop relative flex items-center justify-center px-6 py-12 sm:px-10">
+                <div className="login-stagger relative w-full max-w-sm">
 
-                    <button
-                        id="login-entra"
-                        type="button"
-                        onClick={() => login("entra", returnTo)}
-                    >
-                        <img src="/microsoft.svg" alt="" width="22" height="22" />
-                        Sign in with Microsoft
-                    </button>
+                    <div className="mb-8 flex items-center gap-3 lg:hidden">
+                        <span className="grid h-10 w-10 place-items-center rounded-button bg-surface">
+                            <img src="/paneo-logo.png" alt="" className="h-6 w-6 dark:invert" />
+                        </span>
+                        <span className="text-lg font-semibold tracking-tight">Paneo</span>
+                    </div>
+
+                    <header className="mb-8">
+                        <h1 className="text-3xl font-semibold tracking-tight">Welcome back</h1>
+                        <p className="mt-2 text-sm text-muted">
+                            Sign in with your account to continue.
+                        </p>
+                    </header>
+
+                    <div className="space-y-3">
+                        <button
+                            id="login-keycloak"
+                            type="button"
+                            className={providerClass}
+                            onClick={() => login("keycloak", returnTo)}
+                        >
+                            <img src="/keycloak.svg" alt="" width="20" height="20" />
+                            Continue with Keycloak
+                        </button>
+
+                        <button
+                            id="login-entra"
+                            type="button"
+                            className={providerClass}
+                            onClick={() => login("entra", returnTo)}
+                        >
+                            <img src="/microsoft.svg" alt="" width="20" height="20" />
+                            Continue with Microsoft
+                        </button>
+                    </div>
+
+                    <div className="my-7 flex items-center gap-4 text-xs uppercase tracking-wider text-muted">
+                        <span className="h-px flex-1 bg-fg/10" />
+                        or with email
+                        <span className="h-px flex-1 bg-fg/10" />
+                    </div>
+
+                    <form onSubmit={onSubmit} className="space-y-4">
+                        <div className="space-y-1.5">
+                            <label htmlFor="email" className="text-sm font-medium">Email</label>
+                            <div className="relative">
+                                <MailIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                                <input
+                                    id="email"
+                                    type="email"
+                                    placeholder="name@company.com"
+                                    autoComplete="username"
+                                    required
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    className={inputClass}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label htmlFor="password" className="text-sm font-medium">Password</label>
+                            <div className="relative">
+                                <LockIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                                <input
+                                    id="password"
+                                    type={showPassword ? "text" : "password"}
+                                    placeholder="••••••••"
+                                    autoComplete="current-password"
+                                    required
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    className={`${inputClass} pr-11`}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPassword((v) => !v)}
+                                    aria-label={showPassword ? "Hide password" : "Show password"}
+                                    className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-muted transition hover:text-fg"
+                                >
+                                    <EyeIcon off={showPassword} className="h-4 w-4" />
+                                </button>
+                            </div>
+                        </div>
+
+                        {error && (
+                            <div
+                                role="alert"
+                                className="rounded-button border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
+                            >
+                                {error}
+                            </div>
+                        )}
+
+                        <button
+                            id="login-jwt"
+                            type="submit"
+                            disabled={busy}
+                            className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-button bg-primary px-4 py-3 text-sm font-medium text-primary-fg transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            {busy ? (
+                                <>
+                                    <Spinner className="h-4 w-4 animate-spin" />
+                                    Signing in…
+                                </>
+                            ) : (
+                                <>
+                                    Sign in
+                                    <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+                                </>
+                            )}
+                        </button>
+                    </form>
+
+                    <p className="mt-10 text-center text-xs text-muted">
+                        © {new Date().getFullYear()} Paneo
+                    </p>
                 </div>
-            </div>
+            </main>
         </div>
     );
 }

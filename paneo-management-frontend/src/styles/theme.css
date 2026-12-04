@@ -31,6 +31,20 @@
     --color-success: var(--success);
     --color-warning: var(--warning);
 
+    /* Aliase für ältere Klassen (ink/line/…) – auf die Theme-Farben gemappt */
+    --color-ink: var(--fg);
+    --color-ink-body: color-mix(in srgb, var(--fg) 85%, transparent);
+    --color-ink-muted: var(--muted);
+    --color-ink-faint: color-mix(in srgb, var(--muted) 70%, transparent);
+    --color-line: color-mix(in srgb, var(--fg) 10%, transparent);
+    --color-surface-subtle: color-mix(in srgb, var(--surface) 50%, var(--bg));
+    --color-primary-tint: color-mix(in srgb, var(--accent) 12%, transparent);
+    --color-primary-ring: color-mix(in srgb, var(--accent) 20%, transparent);
+    --color-on-primary: var(--primary-fg);
+    --color-danger-bg: color-mix(in srgb, var(--danger) 10%, transparent);
+    --color-accent-warm: color-mix(in srgb, var(--warning) 15%, transparent);
+    --color-accent-warm-strong: var(--warning);
+
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
     --font-sans: "JetBrains Mono", var(--font-mono);
     --font-heading: "JetBrains Mono", var(--font-mono);

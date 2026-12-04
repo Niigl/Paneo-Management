@@ -16,40 +16,41 @@ export default function Layout() {
     }
 
     return (
-        <div className="flex min-h-screen bg-surface-subtle text-left text-ink-body">
+        <div className="flex min-h-screen bg-bg text-left text-fg">
             {/* Sidebar (desktop) */}
-            <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-line bg-surface md:block">
+            <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-fg/10 bg-bg md:block">
                 <Navigation />
             </aside>
 
             {/* Sidebar (mobile, slides in) */}
             {menuOpen && (
                 <div className="fixed inset-0 z-40 md:hidden">
-                    <div className="absolute inset-0 bg-ink/40" onClick={() => setMenuOpen(false)} />
-                    <aside className="absolute inset-y-0 left-0 w-64 border-r border-line bg-surface shadow-xl">
+                    <div className="absolute inset-0 bg-[#0d1b2a]/50 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
+                    <aside className="absolute inset-y-0 left-0 w-64 border-r border-fg/10 bg-bg shadow-2xl">
                         <Navigation />
                     </aside>
                 </div>
             )}
 
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col bg-surface/40">
                 {/* Top bar (mobile) */}
-                <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3 md:hidden">
+                <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-fg/10 bg-bg/80 px-4 py-3 backdrop-blur md:hidden">
                     <button
                         type="button"
                         onClick={() => setMenuOpen(true)}
-                        aria-label="Open navigation"
-                        className="rounded-lg p-2 text-ink-muted transition hover:bg-surface-subtle hover:text-ink focus:outline-none focus:ring-4 focus:ring-line"
+                        aria-label="Navigation öffnen"
+                        className="grid h-9 w-9 cursor-pointer place-items-center rounded-button text-muted transition hover:bg-fg/[0.05] hover:text-fg"
                     >
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
                             strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                             <path d="M4 7h16M4 12h16M4 17h16" />
                         </svg>
                     </button>
-                    <span className="font-semibold text-ink">Paneo Management</span>
+                    <img src="/paneo-logo.png" alt="" className="h-5 w-5 dark:invert" />
+                    <span className="text-sm font-semibold">Paneo</span>
                 </header>
 
-                <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-8">
+                <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 md:px-10 md:py-10">
                     <Outlet />
                 </main>
             </div>
