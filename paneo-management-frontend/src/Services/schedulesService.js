@@ -3,10 +3,11 @@ import { api } from "../API/Api";
 // Schedule (Antwort):
 // { id, scheduleName, scheduleDescription, scheduleDate, workerId, workerName,
 //   devices: [{ id, deviceName, deviceOS, createdAt, lastConnection }],
-//   recurring: null | { frequency, interval, daysOfWeek, dayOfMonth, endDate, timeZoneId, isActive } }
+//   recurring: null | { frequency, interval, daysOfWeek, dayOfMonth, endDate, timeZoneId, isActive },
+//   fileKeys: ["ordner/datei.mp4", …] }
 //
 // Body für create/update (CreateScheduleDTO):
-// { scheduleName, scheduleDescription, scheduleDate (ISO mit Offset), workerId, deviceIds: [],
+// { scheduleName, scheduleDescription, scheduleDate (ISO mit Offset), workerId, deviceIds: [], fileKeys: [],
 //   recurring: null | { frequency: "Hour"|"Day"|"Week"|"Month", interval, daysOfWeek: "Monday, Friday" | "None",
 //                       dayOfMonth, endDate, timeZoneId, isActive } }
 export const schedulesService = {

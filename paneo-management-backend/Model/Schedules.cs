@@ -9,6 +9,7 @@
         public int DevicesId { get; set; }
         public ICollection<Devices> Devices { get; set; } = new List<Devices>();
 
+        public ICollection<ScheduleFile> Files { get; set; } = new List<ScheduleFile>();
         public int WorkerId { get; set; }
         public Worker? Worker { get; set; }
 

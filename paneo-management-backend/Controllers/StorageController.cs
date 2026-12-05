@@ -4,6 +4,8 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using paneo_management_backend.DB;
 
 namespace paneo_management_backend.Controllers
 {
@@ -15,11 +17,14 @@ namespace paneo_management_backend.Controllers
         private readonly IAmazonS3 _s3;
         private readonly string _bucket;
 
-        public StorageController(IAmazonS3 s3, IConfiguration config)
+        private readonly ApplicationDbContext _db;
+
+        public StorageController(IAmazonS3 s3, IConfiguration config, ApplicationDbContext db)
         {
             _s3 = s3;
             _bucket = config["S3:BucketName"]
                       ?? throw new InvalidOperationException("S3:BucketName fehlt");
+            _db = db;
         }
 
         [HttpGet]
@@ -154,6 +159,9 @@ namespace paneo_management_backend.Controllers
 
             if (!await ExistsAsync(key, ct))
                 return NotFound();
+
+            if (await _db.ScheduleFiles.AnyAsync(f => f.FileKey == key, ct))
+                return Conflict("Die Datei ist noch einem Schedule zugewiesen.");
 
             await _s3.DeleteObjectAsync(new DeleteObjectRequest
             {

@@ -195,6 +195,7 @@ export function schedulePayload(schedule, recurringOverrides) {
         scheduleDate: isoWithOffset(schedule.date),
         workerId: schedule.workerId,
         deviceIds: (schedule.devices ?? []).map((d) => d.id),
+        fileKeys: schedule.fileKeys ?? [], // mitschicken, sonst entfernt das Update alle Dateien
         recurring: recurringPayload(rec, schedule.date),
     };
 }

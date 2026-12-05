@@ -10,7 +10,8 @@ namespace paneo_management_backend.DTOs
         int WorkerId,
         string WorkerName,
         List<DevicesDto> Devices,
-        RecurringDTO? Recurring);
+        RecurringDTO? Recurring,
+        List<string> FileKeys);
         
     public class CreateScheduleDTO
     {
@@ -23,5 +24,6 @@ namespace paneo_management_backend.DTOs
         public RecurringDTO? Recurring { get; set; }
         [Required, MinLength(1)]
         public List<int> DeviceIds { get; set; } = new();
+        public List<string> FileKeys { get; set; } = new();
     }
 }

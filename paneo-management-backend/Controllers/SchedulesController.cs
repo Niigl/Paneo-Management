@@ -1,9 +1,11 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using Amazon.S3;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using paneo_management_backend.DB;
 using paneo_management_backend.DTOs;
 using paneo_management_backend.Model;
+using System.Net;
 
 namespace paneo_management_backend.Controllers
 {
@@ -12,10 +14,34 @@ namespace paneo_management_backend.Controllers
     public class SchedulesController : ControllerBase
     {
         private readonly ApplicationDbContext _db;
+        private readonly IAmazonS3 _s3;
+        private readonly string _bucket;
 
-        public SchedulesController(ApplicationDbContext db)
+        public SchedulesController(ApplicationDbContext db, IAmazonS3 s3, IConfiguration configuration)
         {
             _db = db;
+            _s3 = s3;
+            _bucket = configuration["S3:BucketName"]
+                      ?? throw new InvalidOperationException("S3:BucketName fehlt!");
+        }
+
+        private async Task<string?> ValidateFilesAsync(List<string> keys)
+        {
+            foreach (var key in keys.Distinct())
+            {
+                if (string.IsNullOrWhiteSpace(key))
+                    return "Leerer Dateiname.";
+
+                try
+                {
+                    await _s3.GetObjectMetadataAsync(_bucket, key);
+                }
+                catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+                {
+                    return $"Datei '{key}' nicht gefunden.";
+                }
+            }
+            return null;
         }
 
         [Authorize(Policy = "SchedulerOnly")]
@@ -50,7 +76,8 @@ namespace paneo_management_backend.Controllers
                         EndDate = s.Recurring.EndDate,
                         TimeZoneId = s.Recurring.TimeZoneId,
                         IsActive = s.Recurring.IsActive
-                    }))
+                    },
+                    s.Files.Select(f => f.FileKey).ToList()))
                 .ToListAsync();
 
             return Ok(schedules);
@@ -64,6 +91,10 @@ namespace paneo_management_backend.Controllers
             if (error is not null)
                 return BadRequest(error);
 
+            var fileError = await ValidateFilesAsync(dto.FileKeys);
+            if (fileError is not null)
+                return BadRequest(fileError);
+
             var start = dto.ScheduleDate.UtcDateTime;
 
             var schedule = new Schedule
@@ -72,7 +103,10 @@ namespace paneo_management_backend.Controllers
                 ScheduleDescription = dto.ScheduleDescription,
                 ScheduleDate = start,
                 WorkerId = dto.WorkerId,
-                Devices = devices
+                Devices = devices,
+                Files = dto.FileKeys.Distinct()
+                    .Select(k => new ScheduleFile { FileKey = k })
+                    .ToList(),
             };
 
             if (dto.Recurring is not null)
@@ -94,6 +128,7 @@ namespace paneo_management_backend.Controllers
             var schedule = await _db.Schedules
                 .Include(s => s.Devices)
                 .Include(s => s.Recurring)
+                .Include(s => s.Files)
                 .FirstOrDefaultAsync(s => s.Id == id);
 
             if (schedule is null)
@@ -102,6 +137,10 @@ namespace paneo_management_backend.Controllers
             var (devices, error) = await ValidateAsync(dto);
             if (error is not null)
                 return BadRequest(error);
+
+            var fileError = await ValidateFilesAsync(dto.FileKeys);
+            if (fileError is not null)
+                return BadRequest(fileError);
 
             var start = dto.ScheduleDate.UtcDateTime;
 
@@ -142,6 +181,14 @@ namespace paneo_management_backend.Controllers
             schedule.Devices.Clear();
             foreach (var device in devices)
                 schedule.Devices.Add(device);
+
+            var wanted = dto.FileKeys.Distinct().ToList();
+
+            foreach (var file in schedule.Files.Where(f => !wanted.Contains(f.FileKey)).ToList())
+                schedule.Files.Remove(file);
+
+            foreach (var key in wanted.Where(k => schedule.Files.All(f => f.FileKey != k)))
+                schedule.Files.Add(new ScheduleFile { FileKey = key });
 
             await _db.SaveChangesAsync();
 

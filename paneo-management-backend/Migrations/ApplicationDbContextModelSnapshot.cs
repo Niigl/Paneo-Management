@@ -399,6 +399,20 @@ namespace paneo_management_backend.Migrations
                     b.ToTable("Schedules", (string)null);
                 });
 
+            modelBuilder.Entity("paneo_management_backend.Model.ScheduleFile", b =>
+                {
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FileKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.HasKey("ScheduleId", "FileKey");
+
+                    b.ToTable("ScheduleFiles", (string)null);
+                });
+
             modelBuilder.Entity("paneo_management_backend.Model.ScheduleRecurring", b =>
                 {
                     b.Property<int>("Id")
@@ -638,6 +652,15 @@ namespace paneo_management_backend.Migrations
                     b.Navigation("Worker");
                 });
 
+            modelBuilder.Entity("paneo_management_backend.Model.ScheduleFile", b =>
+                {
+                    b.HasOne("paneo_management_backend.Model.Schedule", null)
+                        .WithMany("Files")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("paneo_management_backend.Model.ScheduleRecurring", b =>
                 {
                     b.HasOne("paneo_management_backend.Model.Schedule", "Schedule")
@@ -651,6 +674,8 @@ namespace paneo_management_backend.Migrations
 
             modelBuilder.Entity("paneo_management_backend.Model.Schedule", b =>
                 {
+                    b.Navigation("Files");
+
                     b.Navigation("Recurring");
                 });
 #pragma warning restore 612, 618

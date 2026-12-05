@@ -5,9 +5,11 @@ import PageHeader from "../../Layout/PageHeader";
 import { schedulesService } from "../../Services/schedulesService";
 import { workerService } from "../../Services/workerService";
 import { deviceService } from "../../Services/devicesService";
+import { storageService } from "../../Services/storageService";
 import ScheduleDrawer from "./ScheduleDrawer";
+import { FileThumb } from "./FilePicker";
 import {
-    addDays, apiErrorText, countdown, dateKey, dayLabel, parseServerDate, startOfDay, timeOf,
+    addDays, apiErrorText, baseName, countdown, dateKey, dayLabel, parseServerDate, startOfDay, timeOf,
 } from "./scheduleUtils";
 import {
     describe, isFinished, nextOccurrence, normalizeRecurring, occurrences, schedulePayload,
@@ -21,7 +23,7 @@ const TABS = [
 ];
 
 const matches = (s, q) =>
-    !q || [s.scheduleName, s.scheduleDescription, s.workerName, ...(s.devices?.map((d) => d.deviceName) ?? [])]
+    !q || [s.scheduleName, s.scheduleDescription, s.workerName, ...(s.devices?.map((d) => d.deviceName) ?? []), ...(s.fileKeys ?? [])]
         .some((v) => v?.toLowerCase().includes(q));
 
 export default function Schedules() {
@@ -31,6 +33,8 @@ export default function Schedules() {
     const [workers, setWorkers] = useState([]);
     const [devices, setDevices] = useState([]);
     const [devicesError, setDevicesError] = useState(null);
+    const [files, setFiles] = useState([]);
+    const [filesError, setFilesError] = useState(null);
     const [notice, setNotice] = useState(null); // { type, text }
     const [tab, setTab] = useState("upcoming");
     const [query, setQuery] = useState("");
@@ -67,6 +71,10 @@ export default function Schedules() {
             .then(setDevices)
             .catch((e) => setDevicesError(
                 /403/.test(e?.message) ? "Geräte können nur von Administratoren geladen werden." : apiErrorText(e, "Geräte konnten nicht geladen werden.")));
+        storageService.collectFiles()
+            .then(setFiles)
+            .catch((e) => setFilesError(
+                /403/.test(e?.message) ? "Dateien können nur von Administratoren geladen werden." : apiErrorText(e, "Dateien konnten nicht geladen werden.")));
     }, [loadSchedules]);
 
     // Countdown & "anstehend/vergangen" aktuell halten
@@ -382,6 +390,8 @@ export default function Schedules() {
                     workers={workers}
                     devices={devices}
                     devicesError={devicesError}
+                    files={files}
+                    filesError={filesError}
                     initialDate={drawer.initialDate}
                     onClose={() => setDrawer(null)}
                     onSaved={onSaved}
@@ -437,6 +447,7 @@ function NextUp({ entry, now, onOpen, onCreate }) {
                             {s.recurring && <Chip dark><RepeatIcon size={12} /> {describe(s.recurring, s.date)}</Chip>}
                             <Chip dark><ServerIcon size={12} /> {s.workerName}</Chip>
                             <Chip dark><DeviceIcon size={12} /> {s.devices?.length ?? 0} Geräte</Chip>
+                            {s.fileKeys?.length > 0 && <Chip dark><FileIcon size={12} /> {s.fileKeys.length} Dateien</Chip>}
                             <button
                                 type="button"
                                 onClick={onOpen}
@@ -506,6 +517,9 @@ function ScheduleItem({ entry, now, mode, busy, actions }) {
                         <Chip><ServerIcon size={12} /> {s.workerName}</Chip>
                         {devices.slice(0, 2).map((d) => <Chip key={d.id}><DeviceIcon size={12} /> {d.deviceName}</Chip>)}
                         {devices.length > 2 && <Chip>+{devices.length - 2}</Chip>}
+                        {s.fileKeys?.length > 0 && (
+                            <Chip><FileIcon size={12} /> {s.fileKeys.length === 1 ? baseName(s.fileKeys[0]) : `${s.fileKeys.length} Dateien`}</Chip>
+                        )}
                     </span>
                     {mode === "series" && (
                         <span className="mt-1 block text-xs text-muted">
@@ -690,6 +704,23 @@ function DetailDialog({ schedule: s, now, busy, actions, onClose }) {
                 ))}
             </ul>
 
+            {s.fileKeys?.length > 0 && (
+                <>
+                    <p className="mb-2 mt-5 text-sm font-semibold">Dateien ({s.fileKeys.length})</p>
+                    <ul className="max-h-44 divide-y divide-fg/5 overflow-y-auto rounded-button border border-fg/10">
+                        {s.fileKeys.map((k) => (
+                            <li key={k} className="flex items-center gap-3 px-3 py-2" title={k}>
+                                <FileThumb fileKey={k} size="h-7 w-7" />
+                                <span className="min-w-0 flex-1 truncate text-sm">{baseName(k)}</span>
+                                {k.includes("/") && (
+                                    <span className="max-w-32 shrink-0 truncate text-[11px] text-muted">{k.slice(0, k.lastIndexOf("/"))}</span>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+
             <div className="mt-6 flex flex-wrap items-center gap-2">
                 <button
                     type="button"
@@ -865,6 +896,9 @@ function ServerIcon({ size = 16 }) {
 }
 function DeviceIcon({ size = 16 }) {
     return <Svg size={size}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></Svg>;
+}
+function FileIcon({ size = 16 }) {
+    return <Svg size={size}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5" /></Svg>;
 }
 function RepeatIcon({ size = 16 }) {
     return <Svg size={size}><path d="M17 2l4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></Svg>;

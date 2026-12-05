@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { schedulesService } from "../../Services/schedulesService";
+import FilePicker from "./FilePicker";
 import { addDays, apiErrorText, dateKey, timeOf, toOffsetIso } from "./scheduleUtils";
 import {
     FREQUENCIES, WEEKDAYS, browserTimeZone, describe, occurrences, recurringPayload, weekdayKeyOf,
@@ -27,7 +28,7 @@ function presets() {
 }
 
 // schedule: normalisierter Zeitplan (mit date, recurring) -> Bearbeiten; sonst Anlegen
-export default function ScheduleDrawer({ schedule, workers, devices, devicesError, initialDate, onClose, onSaved }) {
+export default function ScheduleDrawer({ schedule, workers, devices, devicesError, files, filesError, initialDate, onClose, onSaved }) {
     const editing = Boolean(schedule);
     const rec0 = schedule?.recurring;
     const origDate = schedule ? dateKey(schedule.date) : null;
@@ -41,6 +42,7 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
         schedule ? String(schedule.workerId) : workers.length === 1 ? String(workers[0].id) : "");
     const [deviceIds, setDeviceIds] = useState(() => schedule?.devices?.map((d) => d.id) ?? []);
     const [deviceQuery, setDeviceQuery] = useState("");
+    const [fileKeys, setFileKeys] = useState(() => schedule?.fileKeys ?? []);
 
     const [frequency, setFrequency] = useState(rec0?.frequency ?? "None");
     const [interval, setIntervalValue] = useState(String(rec0?.interval ?? 1));
@@ -144,6 +146,7 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
                 scheduleDate: toOffsetIso(date, time),
                 workerId: Number(workerId),
                 deviceIds,
+                fileKeys,
                 recurring: recurringPayload(rule, when),
             };
             if (editing) await schedulesService.updateSchedule(schedule.id, body);
@@ -485,6 +488,15 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
                             </div>
                         )}
                         {showError("devices")}
+                    </Section>
+
+                    {/* 6 Dateien */}
+                    <Section
+                        step="6"
+                        title={<>Dateien <span className="font-normal text-muted">(optional)</span></>}
+                        aside={fileKeys.length > 0 && <span className="text-xs text-accent">{fileKeys.length} ausgewählt</span>}
+                    >
+                        <FilePicker files={files} error={filesError} value={fileKeys} onChange={setFileKeys} />
                     </Section>
 
                     {error && (

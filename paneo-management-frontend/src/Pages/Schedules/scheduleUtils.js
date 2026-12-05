@@ -2,6 +2,9 @@
 
 const pad = (n) => String(n).padStart(2, "0");
 
+// "ordner/datei.mp4" -> "datei.mp4"
+export const baseName = (key) => key.split("/").pop();
+
 // Backend liefert UTC; fehlt die Zeitzone im String, als UTC interpretieren
 export function parseServerDate(value) {
     if (!value) return null;

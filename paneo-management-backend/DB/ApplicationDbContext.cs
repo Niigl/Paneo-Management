@@ -15,6 +15,7 @@ namespace paneo_management_backend.DB
         public DbSet<Worker> Workers => Set<Worker>();
         public DbSet<Schedule> Schedules => Set<Schedule>();
         public DbSet<CaCertificate> CaCertificates => Set<CaCertificate>();
+        public DbSet<ScheduleFile> ScheduleFiles => Set<ScheduleFile>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -122,6 +123,19 @@ namespace paneo_management_backend.DB
                 e.HasOne(x => x.Recurring)
                     .WithOne(r => r.Schedule)
                     .HasForeignKey<ScheduleRecurring>(r => r.ScheduleId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+            });
+
+            builder.Entity<ScheduleFile>(e =>
+            {
+                e.ToTable("ScheduleFiles");
+                e.HasKey(x => new { x.ScheduleId, x.FileKey });
+                e.Property(x => x.FileKey).HasMaxLength(1024);
+
+                e.HasOne<Schedule>()
+                    .WithMany(s => s.Files)
+                    .HasForeignKey(x => x.ScheduleId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
         }
