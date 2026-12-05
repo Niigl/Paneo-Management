@@ -1,12 +1,17 @@
-// src/Pages/Schedules/CreateScheduleDrawer.jsx
-// Seitenpanel zum Anlegen eines Zeitplans.
+// src/Pages/Schedules/ScheduleDrawer.jsx
+// Seitenpanel zum Anlegen und Bearbeiten eines Zeitplans (inkl. Wiederholung).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { schedulesService } from "../../Services/schedulesService";
-import { addDays, apiErrorText, dateKey, toOffsetIso } from "./scheduleUtils";
+import { addDays, apiErrorText, dateKey, timeOf, toOffsetIso } from "./scheduleUtils";
+import {
+    FREQUENCIES, WEEKDAYS, browserTimeZone, describe, occurrences, recurringPayload, weekdayKeyOf,
+} from "./recurrence";
 
 const NAME_MAX = 100;
 const DESC_MAX = 500;
+const INTERVAL_MAX = 1000;
+const FAR_FUTURE = new Date(8640000000000000);
 
 function presets() {
     const now = new Date();
@@ -21,14 +26,30 @@ function presets() {
     ];
 }
 
-export default function CreateScheduleDrawer({ workers, devices, devicesError, initialDate, onClose, onCreated }) {
-    const [name, setName] = useState("");
-    const [description, setDescription] = useState("");
-    const [date, setDate] = useState(initialDate ?? dateKey(addDays(new Date(), 1)));
-    const [time, setTime] = useState("22:00");
-    const [workerId, setWorkerId] = useState(() => (workers.length === 1 ? String(workers[0].id) : ""));
-    const [deviceIds, setDeviceIds] = useState([]);
+// schedule: normalisierter Zeitplan (mit date, recurring) -> Bearbeiten; sonst Anlegen
+export default function ScheduleDrawer({ schedule, workers, devices, devicesError, initialDate, onClose, onSaved }) {
+    const editing = Boolean(schedule);
+    const rec0 = schedule?.recurring;
+    const origDate = schedule ? dateKey(schedule.date) : null;
+    const origTime = schedule ? timeOf(schedule.date) : null;
+
+    const [name, setName] = useState(schedule?.scheduleName ?? "");
+    const [description, setDescription] = useState(schedule?.scheduleDescription ?? "");
+    const [date, setDate] = useState(origDate ?? initialDate ?? dateKey(addDays(new Date(), 1)));
+    const [time, setTime] = useState(origTime ?? "22:00");
+    const [workerId, setWorkerId] = useState(() =>
+        schedule ? String(schedule.workerId) : workers.length === 1 ? String(workers[0].id) : "");
+    const [deviceIds, setDeviceIds] = useState(() => schedule?.devices?.map((d) => d.id) ?? []);
     const [deviceQuery, setDeviceQuery] = useState("");
+
+    const [frequency, setFrequency] = useState(rec0?.frequency ?? "None");
+    const [interval, setIntervalValue] = useState(String(rec0?.interval ?? 1));
+    const [days, setDays] = useState(rec0?.days ?? []);
+    const [endMode, setEndMode] = useState(rec0?.endDate ? "date" : "never");
+    const [endDate, setEndDate] = useState(rec0?.endDate ? dateKey(rec0.endDate) : "");
+    const [isActive, setIsActive] = useState(rec0?.isActive ?? true);
+    const timeZoneId = rec0?.timeZoneId || browserTimeZone();
+
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
     const [touched, setTouched] = useState(false);
@@ -48,8 +69,34 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
         return () => window.removeEventListener("keydown", onKey);
     }, [busy, onClose]);
 
+    // Bearbeiten: ein unveränderter Start in der Vergangenheit ist erlaubt (laufende Serie)
     const when = date && time ? new Date(`${date}T${time}`) : null;
-    const inPast = when && when < new Date();
+    const timingChanged = !editing || date !== origDate || time !== origTime;
+    const inPast = when && when < new Date() && timingChanged;
+
+    const startDayKey = when ? weekdayKeyOf(when) : null;
+    const effectiveDays = startDayKey ? [...new Set([...days, startDayKey])] : days;
+    const intervalNum = Number(interval);
+    const end = endMode === "date" && endDate ? new Date(`${endDate}T23:59:59`) : null;
+
+    const rule = frequency === "None" ? null : {
+        frequency,
+        interval: intervalNum,
+        days: effectiveDays,
+        dayOfMonth: when?.getDate() ?? null,
+        endDate: end,
+        timeZoneId,
+        isActive,
+    };
+
+    const preview = rule && when && intervalNum >= 1
+        ? occurrences({ date: when, recurring: { ...rule, isActive: true } }, when, FAR_FUTURE, 4)
+        : [];
+
+    const workerOptions = useMemo(() => {
+        if (!schedule || workers.some((w) => w.id === schedule.workerId)) return workers;
+        return [{ id: schedule.workerId, workerName: schedule.workerName, workerIp: "nicht mehr registriert", unavailable: true }, ...workers];
+    }, [schedule, workers]);
 
     const filteredDevices = useMemo(() => {
         const q = deviceQuery.trim().toLowerCase();
@@ -59,10 +106,19 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
     const problems = {
         name: !name.trim() ? "Bitte einen Namen angeben." : null,
         when: !when ? "Bitte Datum und Uhrzeit wählen." : inPast ? "Der Zeitpunkt liegt in der Vergangenheit." : null,
+        interval: rule && !(Number.isInteger(intervalNum) && intervalNum >= 1 && intervalNum <= INTERVAL_MAX)
+            ? `Intervall muss zwischen 1 und ${INTERVAL_MAX} liegen.` : null,
+        end: rule && endMode === "date" && (!endDate || (when && end < when))
+            ? "Das Enddatum muss am oder nach dem Start liegen." : null,
         worker: !workerId ? "Bitte einen Worker wählen." : null,
         devices: deviceIds.length === 0 ? "Mindestens ein Gerät auswählen." : null,
     };
     const valid = !Object.values(problems).some(Boolean);
+
+    function toggleDay(key) {
+        if (key === startDayKey) return; // Starttag ist Pflicht
+        setDays((ds) => (ds.includes(key) ? ds.filter((d) => d !== key) : [...ds, key]));
+    }
 
     function toggleDevice(id) {
         setDeviceIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -88,24 +144,27 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
                 scheduleDate: toOffsetIso(date, time),
                 workerId: Number(workerId),
                 deviceIds,
+                recurring: recurringPayload(rule, when),
             };
-            await schedulesService.addSchedule(body);
-            onCreated(body);
+            if (editing) await schedulesService.updateSchedule(schedule.id, body);
+            else await schedulesService.addSchedule(body);
+            onSaved(body, editing);
         } catch (err) {
-            setError(apiErrorText(err, "Zeitplan konnte nicht erstellt werden."));
+            setError(apiErrorText(err, editing ? "Zeitplan konnte nicht gespeichert werden." : "Zeitplan konnte nicht erstellt werden."));
             setBusy(false);
         }
     }
 
-    const inputClass =
-        "w-full rounded-button border border-fg/10 bg-bg px-3 py-2.5 text-sm text-fg outline-none transition " +
+    const inputBase =
+        "rounded-button border border-fg/10 bg-bg px-3 text-sm text-fg outline-none transition " +
         "placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/15";
+    const inputClass = `w-full py-2.5 ${inputBase}`;
     const showError = (key) => touched && problems[key] && (
         <p className="mt-1.5 text-xs text-danger">{problems[key]}</p>
     );
 
     return (
-        <div ref={rootRef} className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Neuer Zeitplan">
+        <div ref={rootRef} className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={editing ? "Zeitplan bearbeiten" : "Neuer Zeitplan"}>
             <div className="drawer-backdrop absolute inset-0 bg-[#0d1b2a]/50 backdrop-blur-sm" onClick={() => !busy && onClose()} />
 
             <form
@@ -114,8 +173,10 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
             >
                 <header className="flex items-start justify-between gap-4 border-b border-fg/10 px-6 py-5">
                     <div>
-                        <h2 className="text-lg font-semibold tracking-tight">Neuer Zeitplan</h2>
-                        <p className="mt-1 text-sm text-muted">Lege fest, wann welcher Worker welche Geräte ansteuert.</p>
+                        <h2 className="text-lg font-semibold tracking-tight">{editing ? "Zeitplan bearbeiten" : "Neuer Zeitplan"}</h2>
+                        <p className="mt-1 text-sm text-muted">
+                            {editing ? schedule.scheduleName : "Lege fest, wann welcher Worker welche Geräte ansteuert."}
+                        </p>
                     </div>
                     <button
                         type="button"
@@ -124,19 +185,19 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
                         aria-label="Schließen"
                         className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fg/[0.05] hover:text-fg"
                     >
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                        <XIcon />
                     </button>
                 </header>
 
                 <div className="flex-1 space-y-7 overflow-y-auto px-6 py-6">
 
-                    {/* Allgemein */}
+                    {/* 1 Allgemein */}
                     <Section step="1" title="Allgemein">
                         <div>
                             <Label htmlFor="s-name" hint={`${name.length}/${NAME_MAX}`}>Name</Label>
                             <input
                                 id="s-name"
-                                autoFocus
+                                autoFocus={!editing}
                                 maxLength={NAME_MAX}
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
@@ -161,33 +222,28 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
                         </div>
                     </Section>
 
-                    {/* Zeitpunkt */}
-                    <Section step="2" title="Zeitpunkt">
-                        <div className="flex flex-wrap gap-2">
-                            {presets().map((p) => {
-                                const active = p.date === date && p.time === time;
-                                return (
-                                    <button
+                    {/* 2 Zeitpunkt */}
+                    <Section step="2" title={rule ? "Start" : "Zeitpunkt"}>
+                        {!editing && (
+                            <div className="flex flex-wrap gap-2">
+                                {presets().map((p) => (
+                                    <Pill
                                         key={p.label}
-                                        type="button"
+                                        active={p.date === date && p.time === time}
                                         onClick={() => { setDate(p.date); setTime(p.time); }}
-                                        className={
-                                            "cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
-                                            (active ? "border-accent bg-accent/10 text-accent" : "border-fg/10 text-muted hover:border-fg/25 hover:text-fg")
-                                        }
                                     >
                                         {p.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
+                                    </Pill>
+                                ))}
+                            </div>
+                        )}
                         <div className="grid grid-cols-[1fr_8rem] gap-3">
                             <div>
                                 <Label htmlFor="s-date">Datum</Label>
                                 <input
                                     id="s-date"
                                     type="date"
-                                    min={dateKey(new Date())}
+                                    min={timingChanged ? dateKey(new Date()) : undefined}
                                     value={date}
                                     onChange={(e) => setDate(e.target.value)}
                                     className={inputClass}
@@ -204,7 +260,7 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
                                 />
                             </div>
                         </div>
-                        {when && !inPast && (
+                        {when && !inPast && !rule && (
                             <p className="text-xs text-muted">
                                 Wird ausgeführt am{" "}
                                 <span className="text-fg">
@@ -215,13 +271,135 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
                         {(touched || inPast) && problems.when && <p className="text-xs text-danger">{problems.when}</p>}
                     </Section>
 
-                    {/* Worker */}
-                    <Section step="3" title="Worker">
-                        {workers.length === 0 ? (
+                    {/* 3 Wiederholung */}
+                    <Section step="3" title="Wiederholung">
+                        <div className="grid grid-cols-5 gap-1 rounded-button bg-surface/70 p-1">
+                            {["None", ...Object.keys(FREQUENCIES)].map((f) => (
+                                <button
+                                    key={f}
+                                    type="button"
+                                    onClick={() => setFrequency(f)}
+                                    className={
+                                        "cursor-pointer rounded-md px-1 py-1.5 text-xs font-medium transition-colors " +
+                                        (frequency === f ? "bg-bg text-fg shadow-sm" : "text-muted hover:text-fg")
+                                    }
+                                >
+                                    {f === "None" ? "Einmalig" : FREQUENCIES[f].label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {rule && (
+                            <div className="space-y-4 rounded-button border border-fg/10 p-4">
+                                <div className="flex items-center gap-3 text-sm">
+                                    <label htmlFor="s-interval" className="text-muted">Alle</label>
+                                    <input
+                                        id="s-interval"
+                                        type="number"
+                                        min={1}
+                                        max={INTERVAL_MAX}
+                                        value={interval}
+                                        onChange={(e) => setIntervalValue(e.target.value)}
+                                        className={`w-20 py-1.5 text-center ${inputBase}`}
+                                    />
+                                    <span>{FREQUENCIES[frequency].unit[intervalNum === 1 ? 0 : 1]}</span>
+                                </div>
+                                {showError("interval")}
+
+                                {frequency === "Week" && (
+                                    <div>
+                                        <p className="mb-2 text-xs text-muted">An diesen Tagen</p>
+                                        <div className="grid grid-cols-7 gap-1">
+                                            {WEEKDAYS.map((w) => {
+                                                const on = effectiveDays.includes(w.key);
+                                                const locked = w.key === startDayKey;
+                                                return (
+                                                    <button
+                                                        key={w.key}
+                                                        type="button"
+                                                        onClick={() => toggleDay(w.key)}
+                                                        aria-pressed={on}
+                                                        title={locked ? "Wochentag des Starts – immer dabei" : undefined}
+                                                        className={
+                                                            "h-9 rounded-button text-xs font-medium transition-colors " +
+                                                            (on ? "bg-accent text-bg" : "border border-fg/10 text-muted hover:border-fg/25 hover:text-fg") +
+                                                            (locked ? " cursor-default ring-2 ring-accent/30 ring-offset-1 ring-offset-bg" : " cursor-pointer")
+                                                        }
+                                                    >
+                                                        {w.short}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                        <p className="mt-2 text-xs text-muted">Der Wochentag des Starts ist immer dabei.</p>
+                                    </div>
+                                )}
+
+                                {frequency === "Month" && when && (
+                                    <p className="text-sm">
+                                        Am <span className="font-medium">{when.getDate()}.</span> jedes {intervalNum > 1 ? `${intervalNum}. ` : ""}Monats
+                                        {when.getDate() > 28 && (
+                                            <span className="mt-1 block text-xs text-muted">In kürzeren Monaten am letzten Tag des Monats.</span>
+                                        )}
+                                        <span className="mt-1 block text-xs text-muted">Der Tag ergibt sich aus dem Startdatum.</span>
+                                    </p>
+                                )}
+
+                                <div>
+                                    <p className="mb-2 text-xs text-muted">Endet</p>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Pill active={endMode === "never"} onClick={() => setEndMode("never")}>Nie</Pill>
+                                        <Pill active={endMode === "date"} onClick={() => setEndMode("date")}>Am Datum</Pill>
+                                        {endMode === "date" && (
+                                            <input
+                                                type="date"
+                                                aria-label="Enddatum"
+                                                min={date}
+                                                value={endDate}
+                                                onChange={(e) => setEndDate(e.target.value)}
+                                                className={`py-1.5 ${inputBase}`}
+                                            />
+                                        )}
+                                    </div>
+                                    {showError("end")}
+                                </div>
+
+                                {editing && rec0 && (
+                                    <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-fg/10 pt-4">
+                                        <span>
+                                            <span className="block text-sm font-medium">Serie aktiv</span>
+                                            <span className="block text-xs text-muted">Pausierte Serien werden nicht ausgeführt.</span>
+                                        </span>
+                                        <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="sr-only" />
+                                        <Toggle on={isActive} />
+                                    </label>
+                                )}
+
+                                {when && preview.length > 0 && (
+                                    <div className="rounded-button bg-surface/60 p-3">
+                                        <p className="text-xs font-medium">{describe(rule, when)}</p>
+                                        <p className="mb-1.5 mt-2 text-[11px] uppercase tracking-wider text-muted">Nächste Termine</p>
+                                        <ul className="space-y-0.5 text-xs tabular-nums text-muted">
+                                            {preview.map((d) => (
+                                                <li key={d.getTime()}>
+                                                    {d.toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <p className="mt-2 text-[11px] text-muted">Zeitzone: {timeZoneId}</p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </Section>
+
+                    {/* 4 Worker */}
+                    <Section step="4" title="Worker">
+                        {workerOptions.length === 0 ? (
                             <Hint>Es gibt keinen registrierten Worker. Erst nach der Freigabe und Registrierung kann ein Worker Zeitpläne ausführen.</Hint>
                         ) : (
                             <div className="grid gap-2 sm:grid-cols-2">
-                                {workers.map((w) => {
+                                {workerOptions.map((w) => {
                                     const active = String(w.id) === workerId;
                                     return (
                                         <label
@@ -244,7 +422,7 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
                                             </span>
                                             <span className="min-w-0">
                                                 <span className="block truncate text-sm font-medium">{w.workerName}</span>
-                                                <span className="block truncate font-mono text-xs text-muted">{w.workerIp || "–"}</span>
+                                                <span className={`block truncate text-xs ${w.unavailable ? "text-warning" : "font-mono text-muted"}`}>{w.workerIp || "–"}</span>
                                             </span>
                                         </label>
                                     );
@@ -254,9 +432,9 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
                         {showError("worker")}
                     </Section>
 
-                    {/* Geräte */}
+                    {/* 5 Geräte */}
                     <Section
-                        step="4"
+                        step="5"
                         title="Geräte"
                         aside={deviceIds.length > 0 && <span className="text-xs text-accent">{deviceIds.length} ausgewählt</span>}
                     >
@@ -330,7 +508,7 @@ export default function CreateScheduleDrawer({ workers, devices, devicesError, i
                         disabled={busy || (touched && !valid)}
                         className="cursor-pointer rounded-button bg-primary px-5 py-2.5 text-sm font-medium text-primary-fg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                        {busy ? "Wird erstellt…" : "Zeitplan erstellen"}
+                        {busy ? "Wird gespeichert…" : editing ? "Änderungen speichern" : "Zeitplan erstellen"}
                     </button>
                 </footer>
             </form>
@@ -360,6 +538,33 @@ function Label({ htmlFor, hint, children }) {
     );
 }
 
+function Pill({ active, onClick, children }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className={
+                "cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
+                (active ? "border-accent bg-accent/10 text-accent" : "border-fg/10 text-muted hover:border-fg/25 hover:text-fg")
+            }
+        >
+            {children}
+        </button>
+    );
+}
+
+function Toggle({ on }) {
+    return (
+        <span className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-fg/15"}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-bg shadow transition-transform ${on ? "translate-x-5.5" : "translate-x-0.5"}`} />
+        </span>
+    );
+}
+
 function Hint({ children }) {
     return <p className="rounded-button bg-surface/60 px-3 py-2.5 text-sm text-muted">{children}</p>;
+}
+
+function XIcon() {
+    return <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>;
 }

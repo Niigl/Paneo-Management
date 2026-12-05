@@ -9,8 +9,9 @@ namespace paneo_management_backend.DTOs
         DateTime ScheduleDate,
         int WorkerId,
         string WorkerName,
-        List<DevicesDto> Devices);
-
+        List<DevicesDto> Devices,
+        RecurringDTO? Recurring);
+        
     public class CreateScheduleDTO
     {
         [Required, MaxLength(100)]
@@ -19,6 +20,7 @@ namespace paneo_management_backend.DTOs
         public string ScheduleDescription { get; set; } = string.Empty;
         public DateTimeOffset ScheduleDate { get; set; }
         public int WorkerId { get; set; }
+        public RecurringDTO? Recurring { get; set; }
         [Required, MinLength(1)]
         public List<int> DeviceIds { get; set; } = new();
     }

@@ -118,6 +118,11 @@ namespace paneo_management_backend.DB
                 e.HasMany(x => x.Devices)
                     .WithMany(d => d.Schedules)
                     .UsingEntity(j => j.ToTable("ScheduleDevices"));
+
+                e.HasOne(x => x.Recurring)
+                    .WithOne(r => r.Schedule)
+                    .HasForeignKey<ScheduleRecurring>(r => r.ScheduleId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
         }
     }

@@ -8,13 +8,17 @@ export function parseServerDate(value) {
     return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
 }
 
-// "2026-12-07" + "22:00" (lokale Zeit) -> "2026-12-07T22:00:00+01:00"
-export function toOffsetIso(date, time) {
-    const d = new Date(`${date}T${time}`);
+// Date -> "2026-12-07T22:00:00+01:00" (lokale Zeit mit Offset)
+export function isoWithOffset(d) {
     const off = -d.getTimezoneOffset();
     const sign = off >= 0 ? "+" : "-";
     const abs = Math.abs(off);
-    return `${date}T${time}:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+    return `${dateKey(d)}T${timeOf(d)}:${pad(d.getSeconds())}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+}
+
+// "2026-12-07" + "22:00" (lokale Zeit) -> "2026-12-07T22:00:00+01:00"
+export function toOffsetIso(date, time) {
+    return isoWithOffset(new Date(`${date}T${time}`));
 }
 
 // Date -> "YYYY-MM-DD" in lokaler Zeit
