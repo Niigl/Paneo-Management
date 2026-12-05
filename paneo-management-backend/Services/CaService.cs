@@ -1,4 +1,6 @@
-﻿using System.Security.Cryptography.X509Certificates;
+﻿using System.Net;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +56,62 @@ namespace paneo_management_backend.Services
             var row = await _db.CaCertificates.SingleAsync(x => x.IsActive);
             var keyPem = Encoding.UTF8.GetString(_protector.Unprotect(row.EncryptedKey));
             return X509Certificate2.CreateFromPem(row.CertPem, keyPem);
+        }
+
+        /// <summary>
+        /// Issues the TLS server certificate for the worker gRPC port from the active CA and stores it,
+        /// together with the public CA certificate, in <paramref name="target"/>. The worker already
+        /// trusts this CA (it receives ca.crt with its own certificate), so no extra server cert is needed.
+        /// </summary>
+        public async Task InitializeWorkerTlsAsync(WorkerTlsCertificates target, IEnumerable<string> hostNames)
+        {
+            using var ca = await LoadCaActiveAsync();
+
+            var names = hostNames.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (names.Count == 0)
+                throw new InvalidOperationException("Grpc:HostNames is empty");
+
+            using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var req = new CertificateRequest(new X500DistinguishedName($"O=Paneo, CN={names[0]}"), key, HashAlgorithmName.SHA256);
+
+            var san = new SubjectAlternativeNameBuilder();
+            foreach (var name in names)
+            {
+                if (IPAddress.TryParse(name, out var ip)) san.AddIpAddress(ip);
+                else san.AddDnsName(name);
+            }
+
+            req.CertificateExtensions.Add(san.Build(critical: false));
+            req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+            req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+            req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
+                new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, true));
+            req.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(req.PublicKey, false));
+            req.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromCertificate(
+                ca, includeKeyIdentifier: true, includeIssuerAndSerial: false));
+
+            using var caEc = ca.GetECDsaPrivateKey();
+            using var caRsa = caEc is null ? ca.GetRSAPrivateKey() : null;
+            X509SignatureGenerator generator = caEc is not null
+                ? X509SignatureGenerator.CreateForECDsa(caEc)
+                : X509SignatureGenerator.CreateForRSA(
+                    caRsa ?? throw new InvalidOperationException("CA hat keinen privaten Schlüssel"),
+                    RSASignaturePadding.Pkcs1);
+
+            var notBefore = DateTimeOffset.UtcNow.AddMinutes(-5);
+            var notAfter = DateTimeOffset.UtcNow.AddDays(365);
+            if (notAfter > ca.NotAfter) notAfter = ca.NotAfter;
+
+            using var signed = req.Create(ca.SubjectName, generator, notBefore, notAfter,
+                RandomNumberGenerator.GetBytes(16));
+            using var withKey = signed.CopyWithPrivateKey(key);
+
+            // Round-trip through PKCS#12: SslStream on Windows cannot use ephemeral keys directly.
+            var server = X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null);
+            var caPublic = X509CertificateLoader.LoadCertificate(ca.RawData);
+
+            target.Set(caPublic, server);
         }
     }
 }

@@ -17,6 +17,10 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Microsoft.AspNetCore.DataProtection;
 using paneo_management_backend.Services;
+using paneo_management_backend.Grpc;
+using System.Net;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -59,6 +63,57 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 builder.Services.AddScoped<IClaimsTransformation, DbRolesClaimsTransformation>();
 builder.Services.AddScoped<CaService>();
+
+// --- Worker gRPC (mTLS) ---------------------------------------------------------------
+// Separate HTTPS port that requires a client certificate issued by the Paneo CA.
+// The normal API/BFF ports stay without client certificates (browsers would prompt otherwise).
+builder.Services.AddGrpc();
+builder.Services.AddSingleton<WorkerTlsCertificates>();
+
+var grpcPort = builder.Configuration.GetValue<int?>("Grpc:Port")
+               ?? throw new InvalidOperationException("Grpc:Port fehlt");
+
+// As soon as one endpoint is configured in code, Kestrel ignores ASPNETCORE_URLS / launchSettings.
+// So re-create those REST endpoints here and add the gRPC port next to them.
+var restUrls = (builder.Configuration["urls"] ?? string.Empty)
+    .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+restUrls.AddRange((builder.Configuration["http_ports"] ?? string.Empty)
+    .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(p => $"http://*:{p}"));
+restUrls.AddRange((builder.Configuration["https_ports"] ?? string.Empty)
+    .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(p => $"https://*:{p}"));
+if (restUrls.Count == 0) restUrls.Add("http://localhost:5000");
+
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    foreach (var url in restUrls.Distinct(StringComparer.OrdinalIgnoreCase))
+    {
+        var address = BindingAddress.Parse(url);
+        var https = string.Equals(address.Scheme, "https", StringComparison.OrdinalIgnoreCase);
+        Action<ListenOptions> configure = lo => { if (https) lo.UseHttps(); };
+
+        if (address.Host is "*" or "+" or "0.0.0.0" or "[::]")
+            kestrel.ListenAnyIP(address.Port, configure);
+        else if (string.Equals(address.Host, "localhost", StringComparison.OrdinalIgnoreCase))
+            kestrel.ListenLocalhost(address.Port, configure);
+        else
+            kestrel.Listen(IPAddress.Parse(address.Host.Trim('[', ']')), address.Port, configure);
+    }
+
+    kestrel.ListenAnyIP(grpcPort, lo =>
+    {
+        lo.Protocols = HttpProtocols.Http2;
+        lo.UseHttps(tls =>
+        {
+            // Resolved lazily: the certificates are issued from the DB CA after the app is built.
+            tls.ServerCertificateSelector = (_, _) =>
+                kestrel.ApplicationServices.GetRequiredService<WorkerTlsCertificates>().ServerCertificate;
+            tls.ClientCertificateMode = ClientCertificateMode.RequireCertificate;
+            tls.CheckCertificateRevocation = false;
+            tls.ClientCertificateValidation = (cert, _, _) =>
+                kestrel.ApplicationServices.GetRequiredService<WorkerTlsCertificates>().ValidateClientCertificate(cert);
+        });
+    });
+});
 
 builder.Services.AddCors(options =>
 {
@@ -307,6 +362,11 @@ using (var scope = app.Services.CreateScope())
             throw new Exception("Bitte starte die Anwendung nochmals neu, oder pruefe den Cert Seeder");
         }
     }
+
+    var grpcHostNames = app.Configuration.GetSection("Grpc:HostNames").Get<string[]>()
+                        ?? new[] { "localhost", Environment.MachineName };
+    await ca.InitializeWorkerTlsAsync(
+        app.Services.GetRequiredService<WorkerTlsCertificates>(), grpcHostNames);
 }
 
 app.UseHttpsRedirection();
@@ -348,6 +408,9 @@ app.UseAuthorization();
 
 // BFF endpoints (/auth/login/{provider}, /auth/login/local, /auth/user, /auth/logout) live in Controllers/AuthBFFController.cs.
 app.MapControllers();
+
+// Only reachable on the mTLS port; on the REST ports there is no client certificate anyway.
+app.MapGrpcService<WorkerGatewayService>().RequireHost($"*:{grpcPort}");
 
 app.Run();
 
