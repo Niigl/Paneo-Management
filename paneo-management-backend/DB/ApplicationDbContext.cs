@@ -13,6 +13,7 @@ namespace paneo_management_backend.DB
         public DbSet<Devices> Devices => Set<Devices>();
 
         public DbSet<Worker> Workers => Set<Worker>();
+        public DbSet<Schedule> Schedules => Set<Schedule>();
         public DbSet<CaCertificate> CaCertificates => Set<CaCertificate>();
 
         protected override void OnModelCreating(ModelBuilder builder)
@@ -96,6 +97,27 @@ namespace paneo_management_backend.DB
                 e.HasIndex(x => x.IsActive)
                     .IsUnique()
                     .HasFilter("\"IsActive\" = true");
+            });
+
+            builder.Entity<Schedule>(e =>
+            {
+                e.ToTable("Schedules");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.ScheduleName).IsRequired().HasMaxLength(100);
+                e.Property(x => x.ScheduleDescription).HasMaxLength(500);
+                e.Property(x => x.ScheduleDate).IsRequired();
+                e.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("now()");
+                e.Property(x => x.UpdatedAt).IsRequired().HasDefaultValueSql("now()");
+
+                e.HasOne(x => x.Worker)
+                    .WithMany()
+                    .HasForeignKey(x => x.WorkerId)
+                    .IsRequired()
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                e.HasMany(x => x.Devices)
+                    .WithMany(d => d.Schedules)
+                    .UsingEntity(j => j.ToTable("ScheduleDevices"));
             });
         }
     }
