@@ -9,7 +9,10 @@ import { getTheme, setTheme } from "../styles/themeMode";
 const NAV_SECTIONS = [
     {
         title: "Übersicht",
-        items: [{ to: "/", label: "Dashboard", icon: HomeIcon, end: true }],
+        items: [
+            { to: "/", label: "Dashboard", icon: HomeIcon, end: true },
+            { to: "/schedules", label: "Zeitpläne", icon: CalendarIcon },
+        ],
     },
     {
         title: "Verwaltung",
@@ -141,6 +144,15 @@ function HomeIcon() {
             <rect x="14" y="3" width="7" height="5" rx="1.5" />
             <rect x="14" y="12" width="7" height="9" rx="1.5" />
             <rect x="3" y="16" width="7" height="5" rx="1.5" />
+        </Icon>
+    );
+}
+
+function CalendarIcon() {
+    return (
+        <Icon>
+            <rect x="3" y="5" width="18" height="16" rx="2" />
+            <path d="M3 10h18M8 3v4M16 3v4" />
         </Icon>
     );
 }

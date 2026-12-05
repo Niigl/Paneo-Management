@@ -7,5 +7,5 @@ export const workerService = {
     // body must match the backend DTO RejectWorker { RejectReason }
     rejectWorker: (requestId, rejectReason) =>
         api.post(`/api/v1/Worker/${requestId}/reject`, { rejectReason }),
-    deleteWorker: (Id) => api.delete(`/api/v1/Worker/Delete/${Id}`),
+    deleteWorker: (Id) => api.del(`/api/v1/Worker/Delete/${Id}`),
 };
