@@ -73,5 +73,5 @@ export function extension(name) {
 
 // Files the explorer can show in FilePreview
 export function canPreview(name) {
-    return ["image", "video", "audio"].includes(fileKind(name));
+    return ["image", "video", "audio", "pdf"].includes(fileKind(name));
 }

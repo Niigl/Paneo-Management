@@ -1,7 +1,10 @@
-// Fullscreen preview for images, videos and audio. ← / → switch files, Esc closes.
-import { useEffect, useState } from "react";
+// Fullscreen preview for images, videos, audio and PDFs. ← / → switch files, Esc closes.
+import { lazy, Suspense, useEffect, useState } from "react";
 import { storageService } from "../../Services/storageService";
 import { fileKind, formatDate, formatSize } from "./fileUtils";
+
+// pdf.js is large: only loaded when a PDF is opened
+const PdfViewer = lazy(() => import("./PdfViewer"));
 
 export default function FilePreview({ files, index, onIndexChange, onClose }) {
     const file = files[index];
@@ -39,14 +42,17 @@ export default function FilePreview({ files, index, onIndexChange, onClose }) {
                         {files.length > 1 && ` · ${index + 1} von ${files.length}`}
                     </p>
                 </div>
-                <a
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-lg px-3 py-1.5 text-sm font-medium transition hover:bg-white/15 focus:outline-none focus:ring-4 focus:ring-primary-ring"
-                >
-                    In neuem Tab
-                </a>
+                {/* PDFs are served as download; the viewer has its own download button */}
+                {fileKind(file.name) !== "pdf" && (
+                    <a
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-lg px-3 py-1.5 text-sm font-medium transition hover:bg-white/15 focus:outline-none focus:ring-4 focus:ring-primary-ring"
+                    >
+                        In neuem Tab
+                    </a>
+                )}
                 <OverlayButton onClick={onClose} label="Schließen">
                     <path d="M6 6l12 12M18 6L6 18" />
                 </OverlayButton>
@@ -84,6 +90,15 @@ function Media({ kind, url, name }) {
         );
     }
 
+    if (kind === "pdf") {
+        return (
+            <div onClick={stop} className="flex h-full w-full justify-center">
+                <Suspense fallback={<p className="self-center text-sm text-white/70">PDF-Ansicht wird geladen …</p>}>
+                    <PdfViewer url={url} downloadUrl={url} name={name} />
+                </Suspense>
+            </div>
+        );
+    }
     if (kind === "image") {
         return (
             <img src={url} alt={name} onClick={stop} onError={() => setFailed(true)}
