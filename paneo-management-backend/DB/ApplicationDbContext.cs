@@ -64,6 +64,7 @@ namespace paneo_management_backend.DB
                 e.Property(x => x.CertThumbprint).HasMaxLength(64);
                 e.Property(x => x.CertSerial).HasMaxLength(64);
                 e.HasIndex(x => x.CertThumbprint).IsUnique();
+                e.Property(x => x.PreviousCertThumbprint).HasMaxLength(64);
 
                 e.Property(x => x.ApprovedBy).HasMaxLength(100);
                 e.Property(x => x.RejectReason).HasMaxLength(500);
@@ -102,6 +103,7 @@ namespace paneo_management_backend.DB
                 e.Property(x => x.CertThumbprint).HasMaxLength(64);
                 e.Property(x => x.CertSerial).HasMaxLength(64);
                 e.HasIndex(x => x.CertThumbprint).IsUnique();
+                e.Property(x => x.PreviousCertThumbprint).HasMaxLength(64);
 
                 e.Property(x => x.CreatedAt).IsRequired().HasDefaultValueSql("now()");
                 e.Property(x => x.ExpiresAt).IsRequired();

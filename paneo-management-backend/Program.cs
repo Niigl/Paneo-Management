@@ -78,6 +78,7 @@ builder.Services.AddScoped<CaService>();
 // The normal API/BFF ports stay without client certificates (browsers would prompt otherwise).
 builder.Services.AddGrpc();
 builder.Services.AddSingleton<WorkerTlsCertificates>();
+builder.Services.AddHostedService<MasterTlsRenewalBackground>();
 
 var grpcPort = builder.Configuration.GetValue<int?>("Grpc:Port")
                ?? throw new InvalidOperationException("Grpc:Port fehlt");

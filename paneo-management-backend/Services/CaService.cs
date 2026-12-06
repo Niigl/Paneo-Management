@@ -58,6 +58,19 @@ namespace paneo_management_backend.Services
             return X509Certificate2.CreateFromPem(row.CertPem, keyPem);
         }
 
+        public static readonly TimeSpan WorkerCertValidity = TimeSpan.FromDays(30);
+        public static readonly TimeSpan DeviceCertValidity = TimeSpan.FromDays(365);
+        public static readonly TimeSpan ServerCertValidity = TimeSpan.FromDays(365);
+
+        /// <summary>Certificates are renewed once two thirds of their lifetime have passed.</summary>
+        public static bool RenewalDue(X509Certificate2 cert, DateTime? nowUtc = null)
+        {
+            var now = nowUtc ?? DateTime.UtcNow;
+            var notBefore = cert.NotBefore.ToUniversalTime();
+            var notAfter = cert.NotAfter.ToUniversalTime();
+            return now >= notBefore + (notAfter - notBefore) * (2.0 / 3.0);
+        }
+
         public static readonly Oid ClientAuthOid = new("1.3.6.1.5.5.7.3.2");
         public static readonly Oid ServerAuthOid = new("1.3.6.1.5.5.7.3.1");
 
@@ -157,7 +170,7 @@ namespace paneo_management_backend.Services
                     RSASignaturePadding.Pkcs1);
 
             var notBefore = DateTimeOffset.UtcNow.AddMinutes(-5);
-            var notAfter = DateTimeOffset.UtcNow.AddDays(365);
+            var notAfter = DateTimeOffset.UtcNow.Add(ServerCertValidity);
             if (notAfter > ca.NotAfter) notAfter = ca.NotAfter;
 
             using var signed = req.Create(ca.SubjectName, generator, notBefore, notAfter,

@@ -1,4 +1,4 @@
-﻿namespace paneo_management_backend.Model
+namespace paneo_management_backend.Model
 {
     public enum WorkerStatus { Pending, Approved, Registered, Rejected, Expired, Revoked }
 
@@ -21,6 +21,11 @@
         // Signed Cert (after Approve)
         public string? CertPem { get; set; }
         public string? CertThumbprint { get; set; }
+        /// <summary>
+        /// Thumbprint of the certificate before the last renewal. Stays accepted until the new
+        /// certificate is used for the first time, so a lost renewal response cannot lock out.
+        /// </summary>
+        public string? PreviousCertThumbprint { get; set; }
         public string? CertSerial { get; set; }
         public DateTime? CertNotAfter { get; set; }
 

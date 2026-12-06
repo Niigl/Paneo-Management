@@ -15,8 +15,6 @@ namespace paneo_management_backend.Controllers
     [Route("/api/v1/[controller]")]
     public class DeviceManagerController : ControllerBase
     {
-        private static readonly TimeSpan DeviceCertValidity = TimeSpan.FromDays(365);
-
         private readonly ApplicationDbContext _db;
         private readonly CaService _ca;
 
@@ -50,14 +48,9 @@ namespace paneo_management_backend.Controllers
             var csr = CertificateRequest.LoadSigningRequestPem(
                 device.CsrPem!, HashAlgorithmName.SHA256, CertificateRequestLoadOptions.Default);
 
-            using var cert = await _ca.SignLeafAsync(
-                csr.PublicKey, $"O=Paneo, OU=Device, CN={DeviceGatewayService.DeviceCnPrefix}{device.Id}",
-                CaService.ClientAuthOid, DeviceCertValidity);
-
-            device.CertPem = cert.ExportCertificatePem();
-            device.CertThumbprint = cert.Thumbprint;
-            device.CertSerial = cert.SerialNumber;
-            device.CertNotAfter = cert.NotAfter.ToUniversalTime();
+            using var cert = await DeviceGatewayService.IssueDeviceCertificateAsync(_ca, device.Id, csr.PublicKey);
+            DeviceGatewayService.ApplyCertificate(device, cert);
+            device.PreviousCertThumbprint = null;
             device.Status = DeviceStatus.Approved;
             device.ApprovedAt = DateTime.UtcNow;
             device.ApprovedBy = User.Identity?.Name;

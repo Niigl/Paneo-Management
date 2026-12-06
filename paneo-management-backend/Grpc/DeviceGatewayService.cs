@@ -153,15 +153,7 @@ namespace paneo_management_backend.Grpc
             var worker = await AuthenticateWorkerAsync(context);
             var ct = context.CancellationToken;
 
-            var device = await _db.Devices.FirstOrDefaultAsync(x => x.Id == request.DeviceId, ct);
-
-            if (device is null || string.IsNullOrEmpty(device.CertThumbprint) ||
-                !string.Equals(device.CertThumbprint, request.CertThumbprint, StringComparison.OrdinalIgnoreCase))
-            {
-                _log.LogWarning("Device hello for {DeviceId} with unknown certificate {Thumbprint} via worker {WorkerId}",
-                    request.DeviceId, request.CertThumbprint, worker.Id);
-                throw new RpcException(new Status(StatusCode.PermissionDenied, "Unknown certificate"));
-            }
+            var device = await ResolveDeviceAsync(request.DeviceId, request.CertThumbprint, worker, ct);
 
             var now = DateTime.UtcNow;
             switch (device.Status)
@@ -201,6 +193,85 @@ namespace paneo_management_backend.Grpc
             await SaveAsync(ct);
 
             return new DeviceHelloReply { Accepted = true, Status = device.Status.ToString() };
+        }
+
+        public override async Task<RenewDeviceCertificateReply> RenewDeviceCertificate(
+            RenewDeviceCertificateRequest request, ServerCallContext context)
+        {
+            var worker = await AuthenticateWorkerAsync(context);
+            var ct = context.CancellationToken;
+
+            var device = await ResolveDeviceAsync(request.DeviceId, request.CertThumbprint, worker, ct);
+            if (device.Status is not (DeviceStatus.Approved or DeviceStatus.Registered))
+                throw new RpcException(new Status(StatusCode.PermissionDenied, $"Device is {device.Status}"));
+
+            var publicKey = CertificateRenewal.LoadCsrPublicKey(request.CsrPem);
+            using var cert = await IssueDeviceCertificateAsync(_ca, device.Id, publicKey);
+
+            // The certificate the device is using right now stays valid until the new one is used.
+            // A parallel status report of the same device changes the row version: reload and retry.
+            for (var attempt = 1; ; attempt++)
+            {
+                device.PreviousCertThumbprint = request.CertThumbprint;
+                ApplyCertificate(device, cert);
+                try
+                {
+                    await _db.SaveChangesAsync(ct);
+                    break;
+                }
+                catch (DbUpdateConcurrencyException) when (attempt < 3)
+                {
+                    await _db.Entry(device).ReloadAsync(ct);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    throw new RpcException(new Status(StatusCode.Aborted, "Device was changed concurrently, retry"));
+                }
+            }
+
+            _log.LogInformation("Device {DeviceId} ({DeviceName}) renewed its certificate via worker {WorkerId}, valid until {NotAfter}",
+                device.Id, device.DeviceName, worker.Id, device.CertNotAfter);
+
+            return new RenewDeviceCertificateReply
+            {
+                CertificatePem = device.CertPem,
+                CaCertificatePem = await _ca.GetActiveCaPemAsync()
+            };
+        }
+
+        /// <summary>Signs a device certificate: CN=device-{id}, client authentication only.</summary>
+        public static Task<X509Certificate2> IssueDeviceCertificateAsync(CaService ca, int deviceId, PublicKey publicKey) =>
+            ca.SignLeafAsync(publicKey, $"O=Paneo, OU=Device, CN={DeviceCnPrefix}{deviceId}",
+                CaService.ClientAuthOid, CaService.DeviceCertValidity);
+
+        public static void ApplyCertificate(Devices device, X509Certificate2 cert)
+        {
+            device.CertPem = cert.ExportCertificatePem();
+            device.CertThumbprint = cert.Thumbprint;
+            device.CertSerial = cert.SerialNumber;
+            device.CertNotAfter = cert.NotAfter.ToUniversalTime();
+        }
+
+        /// <summary>Device by ID whose current (or, right after a renewal, previous) certificate was presented.</summary>
+        private async Task<Devices> ResolveDeviceAsync(int deviceId, string thumbprint, Worker worker, CancellationToken ct)
+        {
+            var device = await _db.Devices.FirstOrDefaultAsync(x => x.Id == deviceId, ct);
+
+            if (device is null || string.IsNullOrEmpty(thumbprint) ||
+                !WorkerCertificateAuth.ThumbprintMatches(device.CertThumbprint, device.PreviousCertThumbprint, thumbprint, out var usesCurrent))
+            {
+                _log.LogWarning("Device call for {DeviceId} with unknown certificate {Thumbprint} via worker {WorkerId}",
+                    deviceId, thumbprint, worker.Id);
+                throw new RpcException(new Status(StatusCode.PermissionDenied, "Unknown certificate"));
+            }
+
+            if (usesCurrent && device.PreviousCertThumbprint is not null)
+            {
+                device.PreviousCertThumbprint = null;
+                _log.LogInformation("Device {DeviceId} switched to its renewed certificate", device.Id);
+            }
+
+            return device;
         }
 
         public override async Task<IssueDeviceServerCertificateReply> IssueDeviceServerCertificate(

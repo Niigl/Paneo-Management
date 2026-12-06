@@ -116,39 +116,14 @@ namespace paneo_management_backend.Controllers
             var csr = CertificateRequest.LoadSigningRequestPem(
                 worker.CsrPem, HashAlgorithmName.SHA256, CertificateRequestLoadOptions.Default);
 
-            var req = new CertificateRequest(
-                new X500DistinguishedName($"CN={worker.Id}"), csr.PublicKey, HashAlgorithmName.SHA256);
-
-            req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
-            req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
-            req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
-                new OidCollection { new Oid("1.3.6.1.5.5.7.3.2") }, true));
-
-            using var ca = await _ca.LoadCaActiveAsync();
-            var serial = RandomNumberGenerator.GetBytes(16);
-            var notBefore = DateTimeOffset.UtcNow.AddMinutes(-5);
-            var notAfter = DateTimeOffset.UtcNow.AddDays(30);
-
-            req.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(req.PublicKey, false));
-            req.CertificateExtensions.Add(
-                X509AuthorityKeyIdentifierExtension.CreateFromCertificate(
-                    ca, includeKeyIdentifier: true, includeIssuerAndSerial: false));
-
-            using var caEc = ca.GetECDsaPrivateKey();
-            using var caRsa = caEc is null ? ca.GetRSAPrivateKey() : null;
-
-            X509SignatureGenerator generator = caEc is not null
-                ? X509SignatureGenerator.CreateForECDsa(caEc)
-                : X509SignatureGenerator.CreateForRSA(
-                    caRsa ?? throw new InvalidOperationException("CA hat keinen privaten Schlüssel"),
-                    RSASignaturePadding.Pkcs1);
-
-            using var cert = req.Create(ca.SubjectName, generator, notBefore, notAfter, serial);
+            using var cert = await _ca.SignLeafAsync(
+                csr.PublicKey, $"CN={worker.Id}", CaService.ClientAuthOid, CaService.WorkerCertValidity);
 
             worker.CertPem = cert.ExportCertificatePem();
             worker.CertThumbprint = cert.Thumbprint;
-            worker.CertSerial = Convert.ToHexString(serial);
-            worker.CertNotAfter = notAfter.UtcDateTime;
+            worker.PreviousCertThumbprint = null;
+            worker.CertSerial = cert.SerialNumber;
+            worker.CertNotAfter = cert.NotAfter.ToUniversalTime();
             worker.Status = WorkerStatus.Approved;
             worker.ApprovedAt = DateTime.UtcNow;
             worker.ApprovedBy = User.Identity?.Name;

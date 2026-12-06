@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 namespace paneo_management_backend.Services
@@ -17,6 +17,9 @@ namespace paneo_management_backend.Services
 
         public X509Certificate2 ServerCertificate =>
             _server ?? throw new InvalidOperationException("Worker TLS certificates are not initialized");
+
+        /// <summary>Public CA certificate (trust anchor), null until initialized.</summary>
+        public X509Certificate2? CaCertificate => _ca;
 
         public void Set(X509Certificate2 caPublicOnly, X509Certificate2 serverCertificate)
         {

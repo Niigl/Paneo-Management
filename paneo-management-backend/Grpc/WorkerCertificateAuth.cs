@@ -27,14 +27,31 @@ namespace paneo_management_backend.Grpc
             var worker = await db.Workers.SingleOrDefaultAsync(x => x.Id == workerId, ct);
 
             // Same answer for "unknown worker" and "wrong cert" so nothing can be probed.
-            if (worker is null || string.IsNullOrEmpty(worker.CertThumbprint) ||
-                !string.Equals(worker.CertThumbprint, cert.Thumbprint, StringComparison.OrdinalIgnoreCase))
+            if (worker is null || !ThumbprintMatches(worker.CertThumbprint, worker.PreviousCertThumbprint, cert.Thumbprint, out var usesCurrent))
             {
                 log.LogWarning("gRPC call with unknown certificate {Thumbprint} (CN={Cn})", cert.Thumbprint, cn);
                 throw new RpcException(new Status(StatusCode.PermissionDenied, "Unknown certificate"));
             }
 
+            // First call with the renewed certificate: the old one is not needed anymore.
+            if (usesCurrent && worker.PreviousCertThumbprint is not null)
+            {
+                worker.PreviousCertThumbprint = null;
+                await db.SaveChangesAsync(ct);
+                log.LogInformation("Worker {WorkerId} switched to its renewed certificate", worker.Id);
+            }
+
             return worker;
+        }
+
+        /// <summary>Accepts the current certificate and, after a renewal, the previous one.</summary>
+        public static bool ThumbprintMatches(string? current, string? previous, string presented, out bool usesCurrent)
+        {
+            usesCurrent = !string.IsNullOrEmpty(current) &&
+                          string.Equals(current, presented, StringComparison.OrdinalIgnoreCase);
+            var usesPrevious = !string.IsNullOrEmpty(previous) &&
+                               string.Equals(previous, presented, StringComparison.OrdinalIgnoreCase);
+            return usesCurrent || usesPrevious;
         }
     }
 }
