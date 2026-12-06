@@ -12,6 +12,7 @@ services:
       - ./garage-data:/var/lib/garage/data
     ports:
       - "127.0.0.1:3900:3900"   # S3-API, nur lokal erreichbar. Admin-API (3903) bleibt intern.
+      - "127.0.0.1:3903:3903"   # Admin-API, nur lokal erreichbar.
 
   garage-init:
     container_name: paneo-seeder
@@ -38,3 +39,20 @@ services:
       RootCA: ${RootCA}
     volumes:
       - ./certs:/cert
+
+  openbao:
+    image: openbao/openbao:2.7.3
+    container_name: openbao
+    restart: unless-stopped
+    command: server -config=/openbao/config/config.hcl
+    cap_add:
+      - IPC_LOCK
+    ports:
+      - 8200:8200
+    environment:
+      BAO_ADDR: "http://192.168.25.100:8200"
+      SKIP_CHOWN: "true"
+    volumes:
+      - ./bao-config/:/openbao/config
+      - ./bao-data:/openbao/file
+      - ./bao-logs:/openbao/logs

@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.DataProtection;
 using paneo_management_backend.Services;
 using paneo_management_backend.Grpc;
 using System.Net;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 
@@ -27,8 +28,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString));
+
+builder.Services.AddNpgsqlDataSource(connectionString!);
+builder.Services.AddHealthChecks()
+    .AddNpgSql(name: "postgres", tags: new[] { "db", "ready" });
 
 builder.Services.AddSingleton<IAmazonS3>(sp =>
 {
@@ -411,6 +418,12 @@ app.MapControllers();
 
 // Only reachable on the mTLS port; on the REST ports there is no client certificate anyway.
 app.MapGrpcService<WorkerGatewayService>().RequireHost($"*:{grpcPort}");
+
+app.MapHealthChecks("/health/postgresql", new HealthCheckOptions
+{
+    Predicate = r => r.Tags.Contains("db"),
+    ResponseWriter = jsonWriter.WriteAsync
+});
 
 app.Run();
 
