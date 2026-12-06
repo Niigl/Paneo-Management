@@ -430,6 +430,7 @@ app.MapControllers();
 
 // Only reachable on the mTLS port; on the REST ports there is no client certificate anyway.
 app.MapGrpcService<WorkerGatewayService>().RequireHost($"*:{grpcPort}");
+app.MapGrpcService<DeviceGatewayService>().RequireHost($"*:{grpcPort}");
 
 app.MapHealthChecks("/health/postgresql", new HealthCheckOptions
 {

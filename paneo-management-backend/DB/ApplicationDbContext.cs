@@ -42,6 +42,38 @@ namespace paneo_management_backend.DB
                 e.Property(x => x.LastConnection).HasMaxLength(150);
 
                 e.HasIndex(x => new {x.Id}).IsUnique();
+
+                e.Property(x => x.Status)
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasConversion<string>()
+                    .HasDefaultValue(DeviceStatus.Manual);
+                e.HasIndex(x => x.Status);
+
+                e.HasIndex(x => x.RequestId).IsUnique();
+                e.Property(x => x.Hostname).HasMaxLength(255);
+                e.Property(x => x.DeviceIp).HasMaxLength(45);
+                e.Property(x => x.KernelVersion).HasMaxLength(200);
+                e.Property(x => x.AgentVersion).HasMaxLength(50);
+                e.Property(x => x.Fingerprint).HasMaxLength(64);
+                e.Property(x => x.CsrPem).HasMaxLength(4096);
+                e.Property(x => x.PollSecretHash).HasMaxLength(32);
+
+                e.Property(x => x.CertPem).HasMaxLength(8192);
+                e.Property(x => x.CertThumbprint).HasMaxLength(64);
+                e.Property(x => x.CertSerial).HasMaxLength(64);
+                e.HasIndex(x => x.CertThumbprint).IsUnique();
+
+                e.Property(x => x.ApprovedBy).HasMaxLength(100);
+                e.Property(x => x.RejectReason).HasMaxLength(500);
+                e.HasIndex(x => x.ExpiresAt);
+
+                e.HasOne(x => x.Worker)
+                    .WithMany()
+                    .HasForeignKey(x => x.WorkerId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                e.Property(x => x.Version).IsRowVersion();
             });
 
             builder.Entity<Worker>(e =>

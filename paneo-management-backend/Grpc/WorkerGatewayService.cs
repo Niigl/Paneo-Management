@@ -26,7 +26,8 @@ namespace paneo_management_backend.Grpc
         public override async Task<WorkerHelloReply> Hello(WorkerHelloRequest request, ServerCallContext context)
         {
             var http = context.GetHttpContext();
-            var worker = await ResolveWorkerAsync(http.Connection.ClientCertificate, context.CancellationToken);
+            var worker = await WorkerCertificateAuth.ResolveWorkerAsync(
+                _db, http.Connection.ClientCertificate, _log, context.CancellationToken);
 
             var now = DateTime.UtcNow;
 
@@ -71,29 +72,6 @@ namespace paneo_management_backend.Grpc
                 RegisteredAt = worker.RegisteredAt is { } r ? Timestamp.FromDateTime(DateTime.SpecifyKind(r, DateTimeKind.Utc)) : null,
                 ServerTime = Timestamp.FromDateTime(now)
             };
-        }
-
-        /// <summary>Worker ID comes from the certificate CN; the thumbprint must match the issued cert.</summary>
-        private async Task<Worker> ResolveWorkerAsync(X509Certificate2? cert, CancellationToken ct)
-        {
-            if (cert is null)
-                throw new RpcException(new Status(StatusCode.Unauthenticated, "Client certificate required"));
-
-            var cn = cert.GetNameInfo(X509NameType.SimpleName, forIssuer: false);
-            if (!int.TryParse(cn, NumberStyles.None, CultureInfo.InvariantCulture, out var workerId))
-                throw new RpcException(new Status(StatusCode.Unauthenticated, "Invalid certificate subject"));
-
-            var worker = await _db.Workers.SingleOrDefaultAsync(x => x.Id == workerId, ct);
-
-            // Same answer for "unknown worker" and "wrong cert" so nothing can be probed.
-            if (worker is null || string.IsNullOrEmpty(worker.CertThumbprint) ||
-                !string.Equals(worker.CertThumbprint, cert.Thumbprint, StringComparison.OrdinalIgnoreCase))
-            {
-                _log.LogWarning("gRPC Hello with unknown certificate {Thumbprint} (CN={Cn})", cert.Thumbprint, cn);
-                throw new RpcException(new Status(StatusCode.PermissionDenied, "Unknown certificate"));
-            }
-
-            return worker;
         }
     }
 }

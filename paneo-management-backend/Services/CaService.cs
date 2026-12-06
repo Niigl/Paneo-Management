@@ -58,6 +58,63 @@ namespace paneo_management_backend.Services
             return X509Certificate2.CreateFromPem(row.CertPem, keyPem);
         }
 
+        public static readonly Oid ClientAuthOid = new("1.3.6.1.5.5.7.3.2");
+        public static readonly Oid ServerAuthOid = new("1.3.6.1.5.5.7.3.1");
+
+        /// <summary>
+        /// Signs <paramref name="publicKey"/> (taken from a CSR, its subject/extensions are ignored)
+        /// with the active CA. Returns the certificate without private key.
+        /// </summary>
+        public async Task<X509Certificate2> SignLeafAsync(
+            PublicKey publicKey, string subject, Oid extendedKeyUsage, TimeSpan validity,
+            IEnumerable<string>? subjectAltNames = null)
+        {
+            using var ca = await LoadCaActiveAsync();
+
+            var req = new CertificateRequest(new X500DistinguishedName(subject), publicKey, HashAlgorithmName.SHA256);
+
+            var names = subjectAltNames?.ToList();
+            if (names is { Count: > 0 })
+            {
+                var san = new SubjectAlternativeNameBuilder();
+                foreach (var name in names)
+                {
+                    if (IPAddress.TryParse(name, out var ip)) san.AddIpAddress(ip);
+                    else san.AddDnsName(name);
+                }
+                req.CertificateExtensions.Add(san.Build(critical: false));
+            }
+
+            req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+            req.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+            req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection { extendedKeyUsage }, true));
+            req.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(req.PublicKey, false));
+            req.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromCertificate(
+                ca, includeKeyIdentifier: true, includeIssuerAndSerial: false));
+
+            using var caEc = ca.GetECDsaPrivateKey();
+            using var caRsa = caEc is null ? ca.GetRSAPrivateKey() : null;
+            X509SignatureGenerator generator = caEc is not null
+                ? X509SignatureGenerator.CreateForECDsa(caEc)
+                : X509SignatureGenerator.CreateForRSA(
+                    caRsa ?? throw new InvalidOperationException("CA hat keinen privaten Schlüssel"),
+                    RSASignaturePadding.Pkcs1);
+
+            var notBefore = DateTimeOffset.UtcNow.AddMinutes(-5);
+            var notAfter = DateTimeOffset.UtcNow.Add(validity);
+            if (notAfter > ca.NotAfter) notAfter = ca.NotAfter;
+
+            return req.Create(ca.SubjectName, generator, notBefore, notAfter, RandomNumberGenerator.GetBytes(16));
+        }
+
+        public async Task<string> GetActiveCaPemAsync()
+        {
+            var row = await _db.CaCertificates.AsNoTracking().SingleAsync(x => x.IsActive);
+            // Re-export so only the certificate (never anything else stored in the PEM) leaves the master.
+            using var ca = X509Certificate2.CreateFromPem(row.CertPem);
+            return ca.ExportCertificatePem();
+        }
+
         /// <summary>
         /// Issues the TLS server certificate for the worker gRPC port from the active CA and stores it,
         /// together with the public CA certificate, in <paramref name="target"/>. The worker already
