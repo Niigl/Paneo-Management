@@ -9,6 +9,7 @@ import RequireAuth from './Auth/RequireAuth'
 import Worker from './Pages/Worker/Worker';
 import Schedules from './Pages/Schedules/Schedules';
 import System from './Pages/System/System';
+import Vault from './Pages/Vault/Vault';
 
 function App() {
     return (
@@ -29,6 +30,7 @@ function App() {
                 <Route path="workers" element={<Worker />} />
                 <Route path="schedules" element={<Schedules />} />
                 <Route path="system" element={<System />} />
+                <Route path="vault" element={<Vault />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

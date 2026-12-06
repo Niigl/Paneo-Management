@@ -25,7 +25,10 @@ const NAV_SECTIONS = [
     },
     {
         title: "Infrastruktur",
-        items: [{ to: "/system", label: "System", icon: PulseIcon }],
+        items: [
+            { to: "/system", label: "System", icon: PulseIcon },
+            { to: "/vault", label: "Vault", icon: KeyIcon },
+        ],
     },
 ];
 
@@ -157,6 +160,15 @@ function CalendarIcon() {
         <Icon>
             <rect x="3" y="5" width="18" height="16" rx="2" />
             <path d="M3 10h18M8 3v4M16 3v4" />
+        </Icon>
+    );
+}
+
+function KeyIcon() {
+    return (
+        <Icon>
+            <circle cx="8" cy="15" r="4" />
+            <path d="m10.8 12.2 8.7-8.7M16 7l2.5 2.5M14 9l2 2" />
         </Icon>
     );
 }
