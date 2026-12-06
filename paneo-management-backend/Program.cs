@@ -22,6 +22,8 @@ using System.Net;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
+using VaultSharp;
+using VaultSharp.V1.AuthMethods.AppRole;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -339,6 +341,16 @@ else
         builder.Configuration["DataProtection:CertPath"]!, pfxPassword);
     dp.ProtectKeysWithCertificate(dpCert);
 }
+
+// Vault Connection
+var bao = builder.Configuration.GetSection("Vault");
+var auth = new AppRoleAuthMethodInfo(bao["Role"], bao["Secret"]);
+var settings = new VaultClientSettings(bao["Address"], auth)
+{
+    Namespace = bao["Namespace"]
+};
+
+builder.Services.AddSingleton<IVaultClient>(new VaultClient(settings));
 
 var app = builder.Build();
 
