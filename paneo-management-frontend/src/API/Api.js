@@ -23,7 +23,10 @@ async function request(method, path, body) {
         throw new Error((await res.text()) || `HTTP ${res.status}`);
     }
 
-    return res.status === 204 ? null : res.json();
+    if (res.status === 204) return null;
+    // e.g. Ok(string) in ASP.NET is sent as text/plain
+    const type = res.headers.get("content-type") ?? "";
+    return type.includes("json") ? res.json() : res.text();
 }
 
 export const api = {

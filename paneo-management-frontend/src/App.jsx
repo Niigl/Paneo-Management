@@ -8,6 +8,7 @@ import Layout from './Layout/Layout'
 import RequireAuth from './Auth/RequireAuth'
 import Worker from './Pages/Worker/Worker';
 import Schedules from './Pages/Schedules/Schedules';
+import System from './Pages/System/System';
 
 function App() {
     return (
@@ -27,6 +28,7 @@ function App() {
                 <Route path="files" element={<FileExplorer />} />
                 <Route path="workers" element={<Worker />} />
                 <Route path="schedules" element={<Schedules />} />
+                <Route path="system" element={<System />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

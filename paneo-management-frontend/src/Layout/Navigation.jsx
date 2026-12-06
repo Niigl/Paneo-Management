@@ -23,6 +23,10 @@ const NAV_SECTIONS = [
             { to: "/users", label: "Benutzer", icon: UsersIcon },
         ],
     },
+    {
+        title: "Infrastruktur",
+        items: [{ to: "/system", label: "System", icon: PulseIcon }],
+    },
 ];
 
 function linkClass({ isActive }) {
@@ -153,6 +157,14 @@ function CalendarIcon() {
         <Icon>
             <rect x="3" y="5" width="18" height="16" rx="2" />
             <path d="M3 10h18M8 3v4M16 3v4" />
+        </Icon>
+    );
+}
+
+function PulseIcon() {
+    return (
+        <Icon>
+            <path d="M3 12h4l3-8 4 16 3-8h4" />
         </Icon>
     );
 }
