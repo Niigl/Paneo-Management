@@ -1,4 +1,4 @@
-﻿namespace paneo_management_backend.Model
+namespace paneo_management_backend.Model
 {
     /// <summary>
     /// Manual = created by an admin without the agent. All other values belong to the
@@ -49,6 +49,9 @@
         public float? CpuUsagePercent { get; set; }
         public long? MemoryTotalBytes { get; set; }
         public long? MemoryUsedBytes { get; set; }
+
+        /// <summary>Currently connected displays (from the last status report).</summary>
+        public ICollection<DeviceDisplay> Displays { get; set; } = new List<DeviceDisplay>();
 
         public uint Version { get; set; }
     }

@@ -285,6 +285,58 @@ namespace paneo_management_backend.Migrations
                     b.ToTable("CaCertificates", (string)null);
                 });
 
+            modelBuilder.Entity("paneo_management_backend.Model.DeviceDisplay", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ConnectedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Connector")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("DeviceId")
+                        .HasColumnType("integer");
+
+                    b.Property<float>("DiagonalInches")
+                        .HasColumnType("real");
+
+                    b.Property<int>("HeightMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HeightPx")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Manufacturer")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("WidthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WidthPx")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "Connector")
+                        .IsUnique();
+
+                    b.ToTable("DeviceDisplays", (string)null);
+                });
+
             modelBuilder.Entity("paneo_management_backend.Model.Devices", b =>
                 {
                     b.Property<int>("Id")
@@ -747,6 +799,17 @@ namespace paneo_management_backend.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("paneo_management_backend.Model.DeviceDisplay", b =>
+                {
+                    b.HasOne("paneo_management_backend.Model.Devices", "Device")
+                        .WithMany("Displays")
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
             modelBuilder.Entity("paneo_management_backend.Model.Devices", b =>
                 {
                     b.HasOne("paneo_management_backend.Model.Worker", "Worker")
@@ -786,6 +849,11 @@ namespace paneo_management_backend.Migrations
                         .IsRequired();
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("paneo_management_backend.Model.Devices", b =>
+                {
+                    b.Navigation("Displays");
                 });
 
             modelBuilder.Entity("paneo_management_backend.Model.Schedule", b =>

@@ -194,6 +194,8 @@ namespace paneo_management_backend.Grpc
                 device.CpuUsagePercent = s.CpuUsagePercent;
                 device.MemoryTotalBytes = ToLong(s.MemoryTotalBytes);
                 device.MemoryUsedBytes = ToLong(s.MemoryUsedBytes);
+
+                await SyncDisplaysAsync(device, s.Displays, now, ct);
             }
 
             await SaveAsync(ct);
@@ -240,6 +242,51 @@ namespace paneo_management_backend.Grpc
             };
         }
 
+        /// <summary>
+        /// Replaces the stored displays with the reported ones, matched by connector, so an
+        /// unchanged setup causes no writes and ConnectedAt keeps the time it was plugged in.
+        /// </summary>
+        private async Task SyncDisplaysAsync(Devices device, IEnumerable<DisplayInfo> reported, DateTime now, CancellationToken ct)
+        {
+            await _db.Entry(device).Collection(d => d.Displays).LoadAsync(ct);
+
+            var incoming = reported
+                .Where(d => !string.IsNullOrWhiteSpace(d.Connector))
+                .GroupBy(d => d.Connector.Trim(), StringComparer.Ordinal)
+                .Select(g => g.First())
+                .Take(16)
+                .ToDictionary(d => Truncate(d.Connector, 64)!, StringComparer.Ordinal);
+
+            foreach (var stored in device.Displays.ToList())
+            {
+                if (!incoming.ContainsKey(stored.Connector))
+                {
+                    _log.LogInformation("Device {DeviceId}: display on {Connector} disconnected", device.Id, stored.Connector);
+                    device.Displays.Remove(stored);
+                }
+            }
+
+            foreach (var (connector, d) in incoming)
+            {
+                var display = device.Displays.FirstOrDefault(x => x.Connector == connector);
+                if (display is null)
+                {
+                    display = new DeviceDisplay { Connector = connector, ConnectedAt = now };
+                    device.Displays.Add(display);
+                    _log.LogInformation("Device {DeviceId}: display {Name} {W}x{H} ({Diagonal}\") connected on {Connector}",
+                        device.Id, d.Name, d.WidthPx, d.HeightPx, d.DiagonalInches, connector);
+                }
+
+                display.Name = Truncate(d.Name, 64);
+                display.Manufacturer = Truncate(d.Manufacturer, 8);
+                display.WidthPx = ToInt(d.WidthPx);
+                display.HeightPx = ToInt(d.HeightPx);
+                display.WidthMm = ToInt(d.WidthMm);
+                display.HeightMm = ToInt(d.HeightMm);
+                display.DiagonalInches = float.IsFinite(d.DiagonalInches) ? Math.Clamp(d.DiagonalInches, 0, 1000) : 0;
+            }
+        }
+
         private async Task<Worker> AuthenticateWorkerAsync(ServerCallContext context)
         {
             var worker = await WorkerCertificateAuth.ResolveWorkerAsync(
@@ -271,5 +318,6 @@ namespace paneo_management_backend.Grpc
         }
 
         private static long ToLong(ulong value) => value > long.MaxValue ? long.MaxValue : (long)value;
+        private static int ToInt(uint value) => value > 100_000 ? 0 : (int)value;
     }
 }

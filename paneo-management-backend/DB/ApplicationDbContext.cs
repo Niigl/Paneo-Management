@@ -16,6 +16,7 @@ namespace paneo_management_backend.DB
         public DbSet<Schedule> Schedules => Set<Schedule>();
         public DbSet<CaCertificate> CaCertificates => Set<CaCertificate>();
         public DbSet<ScheduleFile> ScheduleFiles => Set<ScheduleFile>();
+        public DbSet<DeviceDisplay> DeviceDisplays => Set<DeviceDisplay>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -114,6 +115,23 @@ namespace paneo_management_backend.DB
 
                 e.Property(x => x.Version).IsRowVersion();
 
+            });
+
+            builder.Entity<DeviceDisplay>(e =>
+            {
+                e.ToTable("DeviceDisplays");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Connector).IsRequired().HasMaxLength(64);
+                e.Property(x => x.Name).HasMaxLength(64);
+                e.Property(x => x.Manufacturer).HasMaxLength(8);
+                e.Property(x => x.ConnectedAt).IsRequired().HasDefaultValueSql("now()");
+
+                e.HasOne(x => x.Device)
+                    .WithMany(d => d.Displays)
+                    .HasForeignKey(x => x.DeviceId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasIndex(x => new { x.DeviceId, x.Connector }).IsUnique();
             });
 
             builder.Entity<CaCertificate>(e =>

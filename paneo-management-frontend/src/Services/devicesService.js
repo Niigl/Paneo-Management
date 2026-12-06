@@ -2,11 +2,13 @@ import { api } from "../API/Api";
 
 export const deviceService = {
     // [{ id, deviceName, deviceOS, createdAt, lastConnection, status, requestId, hostname, deviceIp,
-    //    fingerprint, agentVersion, workerId, expiresAt, registeredAt, certNotAfter, rejectReason,
-    //    uptimeSeconds, cpuUsagePercent, memoryTotalBytes, memoryUsedBytes }]
+    //    fingerprint, agentVersion, workerId, workerName, expiresAt, registeredAt, certNotAfter, rejectReason,
+    //    uptimeSeconds, cpuUsagePercent, memoryTotalBytes, memoryUsedBytes,
+    //    displays: [{ connector, name, manufacturer, widthPx, heightPx, widthMm, heightMm, diagonalInches, connectedAt }] }]
     collectDevices: () => api.get("/api/v1/DeviceManager/collectDevices"),
-    addManualDevice: (deviceName, deviceOS) =>
-        api.post("/api/v1/DeviceManager/addManualDevice", { deviceName, deviceOS }),
+    // Manual devices are always type "custom"; displays: [{ name, diagonalInches, widthPx, heightPx }]
+    addManualDevice: (deviceName, workerId, displays = []) =>
+        api.post("/api/v1/DeviceManager/addManualDevice", { deviceName, workerId, displays }),
     deleteDevice: (id) => api.del(`/api/v1/DeviceManager/${id}/deleteDevice`),
 
     // Registration requests from the device agent (relayed by a worker)
