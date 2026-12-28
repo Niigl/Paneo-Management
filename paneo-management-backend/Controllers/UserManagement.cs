@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using paneo_management_backend.Model;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using paneo_management_backend.DB;
@@ -10,8 +12,13 @@ using paneo_management_backend.Helpers;
 public class UsersManagementController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
+    private readonly UserManager<ApplicationUser> _userManager;
 
-    public UsersManagementController(ApplicationDbContext db) => _db = db;
+    public UsersManagementController(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
+    {
+        _db = db;
+        _userManager = userManager;
+    }
 
     [Authorize(Policy = "AdminOnly")]
     [HttpGet("collectUser")]
@@ -48,24 +55,24 @@ public class UsersManagementController : ControllerBase
         return Ok(all);
     }
 
-    private static readonly string[] AllowedRoles = { "User", "Admin", "Scheduler" };
-
     [Authorize(Policy = "AdminOnly")]
     [HttpPut("{id}/role")]
     public async Task<IActionResult> UpdateRole(string id, [FromBody] updateUserRoleDTO dto)
     {
-        if (!AllowedRoles.Contains(dto.Role))
+        if (!UserRoles.All.Contains(dto.Role))
             return BadRequest(new { message = "Invalid role" });
 
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        var user = await _userManager.FindByIdAsync(id);
         if (user is null)
             return NotFound(new { message = "User not found" });
 
-        if (user.Id == User.GetUserId() && dto.Role != "Admin")
+        if (user.Id == User.GetUserId() && dto.Role != UserRoles.Admin)
             return BadRequest(new { message = "You cannot remove your own admin role" });
 
-        user.Role = dto.Role;
-        await _db.SaveChangesAsync();
+        // Writes the Role column and AspNetUserRoles together, so JWT/BFF and the claims transformation agree.
+        var result = await UserRoles.SetRolesAsync(_userManager, user, dto.Role);
+        if (!result.Succeeded)
+            return BadRequest(new { message = "Role update failed", errors = result.Errors });
 
         return Ok(new { user.Id, user.Role });
     }

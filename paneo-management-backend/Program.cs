@@ -380,11 +380,17 @@ using (var scope = app.Services.CreateScope())
     }
 
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-    foreach (var role in new[] { "Admin", "User", "Scheduler" })
+    foreach (var role in UserRoles.All)
     {
         if (!await roleManager.RoleExistsAsync(role))
             await roleManager.CreateAsync(new IdentityRole(role));
     }
+
+    // Repair users whose Role column and AspNetUserRoles drifted apart, then create the first
+    // local admin from Bootstrap:* (only while no admin exists; afterwards the values can be removed).
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    await UserRoles.SyncAllAsync(userManager, app.Logger);
+    await AdminBootstrap.EnsureAdminAsync(userManager, app.Configuration, app.Logger);
 
     var ca = scope.ServiceProvider.GetRequiredService<CaService>();
 

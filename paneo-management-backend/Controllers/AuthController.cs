@@ -5,6 +5,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using paneo_management_backend.DTOs;
+using paneo_management_backend.Helpers;
 using paneo_management_backend.Model;
 
 namespace paneo_management_backend.Controllers
@@ -33,13 +34,12 @@ namespace paneo_management_backend.Controllers
                 UserName = dto.Email,
                 FullName = dto.FullName,
                 Email = dto.Email,
-                Role = "User",
             };
 
             var result = await _userManager.CreateAsync(user, dto.Password);
             if (!result.Succeeded)
                 return BadRequest(new { message = "User registration failed", errors = result.Errors });
-            await _userManager.AddToRoleAsync(user, "User");
+            await UserRoles.SetRolesAsync(_userManager, user, UserRoles.User);
             return Ok(new { message = "User registered successfully" });
         }
 
