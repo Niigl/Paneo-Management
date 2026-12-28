@@ -337,9 +337,13 @@ if (builder.Environment.IsDevelopment() && OperatingSystem.IsWindows())
 }
 else
 {
-    var pfxPassword = File.ReadAllText(builder.Configuration["DataProtection:KeysFolder"]!).Trim();
-    var dpCert = X509CertificateLoader.LoadPkcs12FromFile(
-        builder.Configuration["DataProtection:CertPath"]!, pfxPassword);
+    var certPath = builder.Configuration["DataProtection:CertPath"]
+                   ?? throw new InvalidOperationException("DataProtection:CertPath fehlt");
+    var passwordFile = builder.Configuration["DataProtection:CertPasswordFile"]
+                       ?? throw new InvalidOperationException("DataProtection:CertPasswordFile fehlt");
+
+    var pfxPassword = File.ReadAllText(passwordFile).Trim();
+    var dpCert = X509CertificateLoader.LoadPkcs12FromFile(certPath, pfxPassword);
     dp.ProtectKeysWithCertificate(dpCert);
 }
 
@@ -362,6 +366,19 @@ if (app.Environment.IsDevelopment())
 
 using (var scope = app.Services.CreateScope())
 {
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+    // Auto-migration: must run before anything touches the DB (roles, CA). Disable with Database__AutoMigrate=false.
+    if (app.Configuration.GetValue("Database:AutoMigrate", true))
+    {
+        var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+        if (pending.Count > 0)
+        {
+            app.Logger.LogInformation("Wende {Count} Migration(en) an: {Names}", pending.Count, string.Join(", ", pending));
+            await db.Database.MigrateAsync();
+        }
+    }
+
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     foreach (var role in new[] { "Admin", "User", "Scheduler" })
     {
@@ -369,7 +386,6 @@ using (var scope = app.Services.CreateScope())
             await roleManager.CreateAsync(new IdentityRole(role));
     }
 
-    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     var ca = scope.ServiceProvider.GetRequiredService<CaService>();
 
     if (!await db.CaCertificates.AnyAsync(x => x.IsActive))
