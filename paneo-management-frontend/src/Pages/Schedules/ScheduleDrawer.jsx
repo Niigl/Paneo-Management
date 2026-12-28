@@ -3,7 +3,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { schedulesService } from "../../Services/schedulesService";
-import FilePicker from "./FilePicker";
+import ContentEditor, { ScreenPreview } from "./ContentEditor";
+import {
+    contentPayload, contentProblems, describeContent, emptyContent, normalizeContent, screenOptions,
+} from "./contentModel";
 import { addDays, apiErrorText, dateKey, timeOf, toOffsetIso } from "./scheduleUtils";
 import {
     FREQUENCIES, WEEKDAYS, browserTimeZone, describe, occurrences, recurringPayload, weekdayKeyOf,
@@ -42,7 +45,8 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
         schedule ? String(schedule.workerId) : workers.length === 1 ? String(workers[0].id) : "");
     const [deviceIds, setDeviceIds] = useState(() => schedule?.devices?.map((d) => d.id) ?? []);
     const [deviceQuery, setDeviceQuery] = useState("");
-    const [fileKeys, setFileKeys] = useState(() => schedule?.fileKeys ?? []);
+    const [content, setContent] = useState(() => (schedule?.content ? normalizeContent(schedule.content) : emptyContent()));
+    const [editorOpen, setEditorOpen] = useState(false);
 
     const [frequency, setFrequency] = useState(rec0?.frequency ?? "None");
     const [interval, setIntervalValue] = useState(String(rec0?.interval ?? 1));
@@ -66,10 +70,10 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
     }, []);
 
     useEffect(() => {
-        const onKey = (e) => e.key === "Escape" && !busy && onClose();
+        const onKey = (e) => e.key === "Escape" && !busy && !editorOpen && onClose();
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [busy, onClose]);
+    }, [busy, editorOpen, onClose]);
 
     // Bearbeiten: ein unveränderter Start in der Vergangenheit ist erlaubt (laufende Serie)
     const when = date && time ? new Date(`${date}T${time}`) : null;
@@ -105,6 +109,11 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
         return devices.filter((d) => !q || d.deviceName?.toLowerCase().includes(q) || d.deviceOS?.toLowerCase().includes(q));
     }, [devices, deviceQuery]);
 
+    const knownFiles = useMemo(() => (filesError ? null : new Set(files.map((f) => f.key))), [files, filesError]);
+    const contentIssues = contentProblems(content, knownFiles);
+    const selectedDevices = useMemo(() => devices.filter((d) => deviceIds.includes(d.id)), [devices, deviceIds]);
+    const previewScreen = screenOptions(selectedDevices)[0];
+
     const problems = {
         name: !name.trim() ? "Bitte einen Namen angeben." : null,
         when: !when ? "Bitte Datum und Uhrzeit wählen." : inPast ? "Der Zeitpunkt liegt in der Vergangenheit." : null,
@@ -114,6 +123,10 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
             ? "Das Enddatum muss am oder nach dem Start liegen." : null,
         worker: !workerId ? "Bitte einen Worker wählen." : null,
         devices: deviceIds.length === 0 ? "Mindestens ein Gerät auswählen." : null,
+        content: contentIssues.count === 0 ? null
+            : content.zones.every((z) => z.items.length === 0) ? "Bitte mindestens eine Datei auf dem Monitor platzieren."
+            : contentIssues.global.length > 0 && contentIssues.count === contentIssues.global.length ? contentIssues.global[0]
+            : `Der Inhalt hat noch ${contentIssues.count === 1 ? "ein Problem" : `${contentIssues.count} Probleme`} – im Editor prüfen.`,
     };
     const valid = !Object.values(problems).some(Boolean);
 
@@ -146,7 +159,7 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
                 scheduleDate: toOffsetIso(date, time),
                 workerId: Number(workerId),
                 deviceIds,
-                fileKeys,
+                content: contentPayload(content),
                 recurring: recurringPayload(rule, when),
             };
             if (editing) await schedulesService.updateSchedule(schedule.id, body);
@@ -399,7 +412,7 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
                     {/* 4 Worker */}
                     <Section step="4" title="Worker">
                         {workerOptions.length === 0 ? (
-                            <Hint>Es gibt keinen registrierten Worker. Erst nach der Freigabe und Registrierung kann ein Worker Zeitpläne ausführen.</Hint>
+                            <Hint>Es gibt keinen registrierten Worker.</Hint>
                         ) : (
                             <div className="grid gap-2 sm:grid-cols-2">
                                 {workerOptions.map((w) => {
@@ -490,13 +503,61 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
                         {showError("devices")}
                     </Section>
 
-                    {/* 6 Dateien */}
+                    {/* 6 Inhalt */}
                     <Section
                         step="6"
-                        title={<>Dateien <span className="font-normal text-muted">(optional)</span></>}
-                        aside={fileKeys.length > 0 && <span className="text-xs text-accent">{fileKeys.length} ausgewählt</span>}
+                        title="Inhalt"
+                        aside={content.zones.some((z) => z.items.length > 0) && (
+                            <span className={`text-xs ${contentIssues.count ? "text-danger" : "text-accent"}`}>
+                                {contentIssues.count ? "unvollständig" : "bereit"}
+                            </span>
+                        )}
                     >
-                        <FilePicker files={files} error={filesError} value={fileKeys} onChange={setFileKeys} />
+                        <button
+                            type="button"
+                            onClick={() => setEditorOpen(true)}
+                            className="group block w-full cursor-pointer rounded-button border border-fg/10 p-3 text-left transition-colors hover:border-accent"
+                        >
+                            <ScreenPreview
+                                content={content}
+                                width={previewScreen.width}
+                                height={previewScreen.height}
+                                className={previewScreen.height > previewScreen.width ? "mx-auto w-32" : ""}
+                            />
+                            <span className="mt-3 flex items-center justify-between gap-3">
+                                <span className="min-w-0 text-xs text-muted">{describeContent(content)}</span>
+                                <span className="shrink-0 rounded-button bg-fg/[0.06] px-3 py-1.5 text-xs font-medium text-fg transition-colors group-hover:bg-accent group-hover:text-bg">
+                                    Inhalt bearbeiten
+                                </span>
+                            </span>
+                        </button>
+
+                        <div>
+                            <p className="mb-2 text-xs text-muted">Anzeigen</p>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Pill active={content.endMode === "UntilNextSchedule"} onClick={() => setContent((c) => ({ ...c, endMode: "UntilNextSchedule" }))}>
+                                    Bis zum nächsten Zeitplan
+                                </Pill>
+                                <Pill active={content.endMode === "UntilTime"} onClick={() => setContent((c) => ({ ...c, endMode: "UntilTime", endTime: c.endTime || "18:00" }))}>
+                                    Bis Uhrzeit
+                                </Pill>
+                                {content.endMode === "UntilTime" && (
+                                    <input
+                                        type="time"
+                                        aria-label="Anzeigen bis"
+                                        value={content.endTime}
+                                        onChange={(e) => setContent((c) => ({ ...c, endTime: e.target.value }))}
+                                        className={`py-1.5 ${inputBase}`}
+                                    />
+                                )}
+                            </div>
+                            <p className="mt-2 text-xs text-muted">
+                                {content.endMode === "UntilTime"
+                                    ? <>Danach wird der Bildschirm geleert{content.endTime && content.endTime <= time ? " (am Folgetag)" : ""}{rule ? " – bei jeder Wiederholung erneut" : ""}. Zeitzone: {content.timeZoneId}</>
+                                    : "Der Inhalt bleibt, bis für das Gerät der nächste Zeitplan startet."}
+                            </p>
+                        </div>
+                        {showError("content")}
                     </Section>
 
                     {error && (
@@ -524,6 +585,17 @@ export default function ScheduleDrawer({ schedule, workers, devices, devicesErro
                     </button>
                 </footer>
             </form>
+
+            {editorOpen && (
+                <ContentEditor
+                    content={content}
+                    devices={selectedDevices}
+                    files={files}
+                    filesError={filesError}
+                    onChange={setContent}
+                    onClose={() => setEditorOpen(false)}
+                />
+            )}
         </div>
     );
 }

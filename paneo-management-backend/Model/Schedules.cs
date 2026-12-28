@@ -9,7 +9,16 @@
         public int DevicesId { get; set; }
         public ICollection<Devices> Devices { get; set; } = new List<Devices>();
 
-        public ICollection<ScheduleFile> Files { get; set; } = new List<ScheduleFile>();
+        // --- Content: what the devices show and for how long ---------------------------------
+        /// <summary>Layout template the zones were created from (e.g. "full", "cols-2"); used by the editor.</summary>
+        public string ContentLayout { get; set; } = "full";
+        public ContentEndMode ContentEndMode { get; set; } = ContentEndMode.UntilNextSchedule;
+        /// <summary>Only for <see cref="ContentEndMode.UntilTime"/>: local time of day the content ends.</summary>
+        public TimeOnly? ContentEndTime { get; set; }
+        /// <summary>Time zone <see cref="ContentEndTime"/> is meant in.</summary>
+        public string ContentTimeZoneId { get; set; } = "Europe/Vienna";
+        public ICollection<ScheduleZone> Zones { get; set; } = new List<ScheduleZone>();
+
         public int WorkerId { get; set; }
         public Worker? Worker { get; set; }
 

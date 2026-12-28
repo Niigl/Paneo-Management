@@ -160,7 +160,7 @@ namespace paneo_management_backend.Controllers
             if (!await ExistsAsync(key, ct))
                 return NotFound();
 
-            if (await _db.ScheduleFiles.AnyAsync(f => f.FileKey == key, ct))
+            if (await _db.ScheduleZoneItems.AnyAsync(i => i.FileKey == key, ct))
                 return Conflict("Die Datei ist noch einem Schedule zugewiesen.");
 
             await _s3.DeleteObjectAsync(new DeleteObjectRequest

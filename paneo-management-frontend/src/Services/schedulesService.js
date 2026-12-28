@@ -4,10 +4,13 @@ import { api } from "../API/Api";
 // { id, scheduleName, scheduleDescription, scheduleDate, workerId, workerName,
 //   devices: [{ id, deviceName, deviceOS, createdAt, lastConnection }],
 //   recurring: null | { frequency, interval, daysOfWeek, dayOfMonth, endDate, timeZoneId, isActive },
-//   fileKeys: ["ordner/datei.mp4", …] }
+//   content: { layout, endMode: "UntilNextSchedule"|"UntilTime", endTime: "18:00:00"|null, timeZoneId,
+//              zones: [{ x, y, width, height (Prozent), mode: "Single"|"Slideshow",
+//                        items: [{ fileKey, durationSeconds, fit: "Contain"|"Cover"|"Stretch", pdfPageSeconds }] }] },
+//   fileKeys: ["ordner/datei.mp4", …] }  // alle Dateien des Inhalts (abgeleitet)
 //
 // Body für create/update (CreateScheduleDTO):
-// { scheduleName, scheduleDescription, scheduleDate (ISO mit Offset), workerId, deviceIds: [], fileKeys: [],
+// { scheduleName, scheduleDescription, scheduleDate (ISO mit Offset), workerId, deviceIds: [], content: {…} (Pflicht),
 //   recurring: null | { frequency: "Hour"|"Day"|"Week"|"Month", interval, daysOfWeek: "Monday, Friday" | "None",
 //                       dayOfMonth, endDate, timeZoneId, isActive } }
 export const schedulesService = {

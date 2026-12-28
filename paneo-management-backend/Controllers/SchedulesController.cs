@@ -25,6 +25,65 @@ namespace paneo_management_backend.Controllers
                       ?? throw new InvalidOperationException("S3:BucketName fehlt!");
         }
 
+        // Files a device can render: images (no SVG, it can carry script), videos and PDFs.
+        private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+            { ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp" };
+        private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+            { ".mp4", ".webm", ".mov", ".mkv", ".avi" };
+
+        private static bool IsVideo(string key) => VideoExtensions.Contains(Path.GetExtension(key));
+        private static bool IsPdf(string key) => string.Equals(Path.GetExtension(key), ".pdf", StringComparison.OrdinalIgnoreCase);
+        private static bool IsDisplayable(string key) =>
+            ImageExtensions.Contains(Path.GetExtension(key)) || IsVideo(key) || IsPdf(key);
+
+        private const float Epsilon = 0.01f;
+
+        private async Task<string?> ValidateContentAsync(ScheduleContentDTO content)
+        {
+            if (content.EndMode == ContentEndMode.UntilTime && content.EndTime is null)
+                return "Bitte eine Uhrzeit angeben, bis zu der der Inhalt angezeigt wird.";
+
+            if (!TimeZoneInfo.TryFindSystemTimeZoneById(content.TimeZoneId, out _))
+                return "Unbekannte Zeitzone für den Inhalt.";
+
+            var zones = content.Zones;
+            for (var i = 0; i < zones.Count; i++)
+            {
+                var z = zones[i];
+                var label = $"Bereich {i + 1}";
+
+                if (z.X + z.Width > 100 + Epsilon || z.Y + z.Height > 100 + Epsilon)
+                    return $"{label} ragt über den Bildschirm hinaus.";
+
+                for (var j = 0; j < i; j++)
+                {
+                    var o = zones[j];
+                    var overlaps = z.X < o.X + o.Width - Epsilon && o.X < z.X + z.Width - Epsilon
+                                && z.Y < o.Y + o.Height - Epsilon && o.Y < z.Y + z.Height - Epsilon;
+                    if (overlaps)
+                        return $"{label} überlappt Bereich {j + 1}.";
+                }
+
+                if (z.Mode == ZoneMode.Single && z.Items.Count != 1)
+                    return $"{label}: Bei „Einzeln“ ist genau eine Datei erlaubt – für mehrere Dateien „Diashow“ wählen.";
+
+                foreach (var item in z.Items)
+                {
+                    if (!IsDisplayable(item.FileKey))
+                        return $"{label}: „{item.FileKey}“ kann nicht angezeigt werden (erlaubt: Bilder, Videos, PDF).";
+
+                    if (z.Mode == ZoneMode.Slideshow && item.DurationSeconds is null && !IsVideo(item.FileKey))
+                        return $"{label}: Für „{item.FileKey}“ fehlt die Anzeigedauer.";
+
+                    if (item.PdfPageSeconds is not null && !IsPdf(item.FileKey))
+                        return $"{label}: Seitenwechsel gibt es nur für PDFs.";
+                }
+            }
+
+            var keys = zones.SelectMany(z => z.Items).Select(i => i.FileKey).ToList();
+            return await ValidateFilesAsync(keys);
+        }
+
         private async Task<string?> ValidateFilesAsync(List<string> keys)
         {
             foreach (var key in keys.Distinct())
@@ -77,7 +136,35 @@ namespace paneo_management_backend.Controllers
                         TimeZoneId = s.Recurring.TimeZoneId,
                         IsActive = s.Recurring.IsActive
                     },
-                    s.Files.Select(f => f.FileKey).ToList()))
+                    new ScheduleContentDTO
+                    {
+                        Layout = s.ContentLayout,
+                        EndMode = s.ContentEndMode,
+                        EndTime = s.ContentEndTime,
+                        TimeZoneId = s.ContentTimeZoneId,
+                        Zones = s.Zones
+                            .OrderBy(z => z.Index)
+                            .Select(z => new ScheduleZoneDTO
+                            {
+                                X = z.X,
+                                Y = z.Y,
+                                Width = z.Width,
+                                Height = z.Height,
+                                Mode = z.Mode,
+                                Items = z.Items
+                                    .OrderBy(i => i.Order)
+                                    .Select(i => new ScheduleZoneItemDTO
+                                    {
+                                        FileKey = i.FileKey,
+                                        DurationSeconds = i.DurationSeconds,
+                                        Fit = i.Fit,
+                                        PdfPageSeconds = i.PdfPageSeconds
+                                    })
+                                    .ToList()
+                            })
+                            .ToList()
+                    },
+                    s.Zones.SelectMany(z => z.Items).Select(i => i.FileKey).Distinct().ToList()))
                 .ToListAsync();
 
             return Ok(schedules);
@@ -91,9 +178,9 @@ namespace paneo_management_backend.Controllers
             if (error is not null)
                 return BadRequest(error);
 
-            var fileError = await ValidateFilesAsync(dto.FileKeys);
-            if (fileError is not null)
-                return BadRequest(fileError);
+            var contentError = await ValidateContentAsync(dto.Content);
+            if (contentError is not null)
+                return BadRequest(contentError);
 
             var start = dto.ScheduleDate.UtcDateTime;
 
@@ -104,10 +191,8 @@ namespace paneo_management_backend.Controllers
                 ScheduleDate = start,
                 WorkerId = dto.WorkerId,
                 Devices = devices,
-                Files = dto.FileKeys.Distinct()
-                    .Select(k => new ScheduleFile { FileKey = k })
-                    .ToList(),
             };
+            ApplyContent(schedule, dto.Content);
 
             if (dto.Recurring is not null)
             {
@@ -128,7 +213,9 @@ namespace paneo_management_backend.Controllers
             var schedule = await _db.Schedules
                 .Include(s => s.Devices)
                 .Include(s => s.Recurring)
-                .Include(s => s.Files)
+                .Include(s => s.Zones)
+                    .ThenInclude(z => z.Items)
+                .AsSplitQuery()
                 .FirstOrDefaultAsync(s => s.Id == id);
 
             if (schedule is null)
@@ -138,9 +225,9 @@ namespace paneo_management_backend.Controllers
             if (error is not null)
                 return BadRequest(error);
 
-            var fileError = await ValidateFilesAsync(dto.FileKeys);
-            if (fileError is not null)
-                return BadRequest(fileError);
+            var contentError = await ValidateContentAsync(dto.Content);
+            if (contentError is not null)
+                return BadRequest(contentError);
 
             var start = dto.ScheduleDate.UtcDateTime;
 
@@ -182,15 +269,16 @@ namespace paneo_management_backend.Controllers
             foreach (var device in devices)
                 schedule.Devices.Add(device);
 
-            var wanted = dto.FileKeys.Distinct().ToList();
-
-            foreach (var file in schedule.Files.Where(f => !wanted.Contains(f.FileKey)).ToList())
-                schedule.Files.Remove(file);
-
-            foreach (var key in wanted.Where(k => schedule.Files.All(f => f.FileKey != k)))
-                schedule.Files.Add(new ScheduleFile { FileKey = key });
-
+            // Zones are replaced as a whole. The old rows are deleted in a first save, so the new
+            // rows cannot collide with them on the unique (ScheduleId, Index) / (ZoneId, Order) indexes.
+            await using var tx = await _db.Database.BeginTransactionAsync();
+            _db.ScheduleZones.RemoveRange(schedule.Zones);
+            schedule.Zones.Clear();
             await _db.SaveChangesAsync();
+
+            ApplyContent(schedule, dto.Content);
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
 
             return NoContent();
         }
@@ -261,6 +349,37 @@ namespace paneo_management_backend.Controllers
             }
 
             return null;
+        }
+
+        private static void ApplyContent(Schedule target, ScheduleContentDTO source)
+        {
+            target.ContentLayout = source.Layout;
+            target.ContentEndMode = source.EndMode;
+            target.ContentEndTime = source.EndMode == ContentEndMode.UntilTime ? source.EndTime : null;
+            target.ContentTimeZoneId = source.TimeZoneId;
+
+            target.Zones = source.Zones
+                .Select((z, index) => new ScheduleZone
+                {
+                    Index = index,
+                    X = z.X,
+                    Y = z.Y,
+                    Width = z.Width,
+                    Height = z.Height,
+                    Mode = z.Mode,
+                    Items = z.Items
+                        .Select((i, order) => new ScheduleZoneItem
+                        {
+                            Order = order,
+                            FileKey = i.FileKey,
+                            // A single item stays on screen until the content ends: no duration
+                            DurationSeconds = z.Mode == ZoneMode.Slideshow ? i.DurationSeconds : null,
+                            Fit = i.Fit,
+                            PdfPageSeconds = IsPdf(i.FileKey) ? i.PdfPageSeconds : null
+                        })
+                        .ToList()
+                })
+                .ToList();
         }
 
         private static void ApplyRecurring(ScheduleRecurring target, RecurringDTO source)

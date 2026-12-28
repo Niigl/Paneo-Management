@@ -7,7 +7,9 @@ import { workerService } from "../../Services/workerService";
 import { deviceService } from "../../Services/devicesService";
 import { storageService } from "../../Services/storageService";
 import ScheduleDrawer from "./ScheduleDrawer";
-import { FileThumb } from "./FilePicker";
+import FileThumb from "./FileThumb";
+import { ScreenPreview } from "./ContentEditor";
+import { describeContent, normalizeContent } from "./contentModel";
 import {
     addDays, apiErrorText, baseName, countdown, dateKey, dayLabel, parseServerDate, startOfDay, timeOf,
 } from "./scheduleUtils";
@@ -55,6 +57,7 @@ export default function Schedules() {
                     ...s,
                     date: parseServerDate(s.scheduleDate),
                     recurring: normalizeRecurring(s.recurring),
+                    content: normalizeContent(s.content),
                 })));
                 setError(null);
             })
@@ -703,6 +706,10 @@ function DetailDialog({ schedule: s, now, busy, actions, onClose }) {
                     </li>
                 ))}
             </ul>
+
+            <p className="mb-2 mt-5 text-sm font-semibold">Inhalt</p>
+            <ScreenPreview content={s.content} />
+            <p className="mt-2 text-xs text-muted">{describeContent(s.content)}</p>
 
             {s.fileKeys?.length > 0 && (
                 <>

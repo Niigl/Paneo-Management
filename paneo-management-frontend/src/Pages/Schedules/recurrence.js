@@ -3,6 +3,7 @@
 // Hinweis: Die API liefert kein NextRunAt – die Termine werden hier in der
 // lokalen Zeitzone des Browsers aus Start + Regel berechnet.
 import { isoWithOffset, parseServerDate, timeOf } from "./scheduleUtils";
+import { contentPayload } from "./contentModel";
 
 export const FREQUENCIES = {
     Hour: { label: "Stündlich", unit: ["Stunde", "Stunden"] },
@@ -195,7 +196,7 @@ export function schedulePayload(schedule, recurringOverrides) {
         scheduleDate: isoWithOffset(schedule.date),
         workerId: schedule.workerId,
         deviceIds: (schedule.devices ?? []).map((d) => d.id),
-        fileKeys: schedule.fileKeys ?? [], // mitschicken, sonst entfernt das Update alle Dateien
+        content: contentPayload(schedule.content), // mitschicken, sonst wäre der Inhalt ungültig
         recurring: recurringPayload(rec, schedule.date),
     };
 }

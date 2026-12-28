@@ -15,7 +15,8 @@ namespace paneo_management_backend.DB
         public DbSet<Worker> Workers => Set<Worker>();
         public DbSet<Schedule> Schedules => Set<Schedule>();
         public DbSet<CaCertificate> CaCertificates => Set<CaCertificate>();
-        public DbSet<ScheduleFile> ScheduleFiles => Set<ScheduleFile>();
+        public DbSet<ScheduleZone> ScheduleZones => Set<ScheduleZone>();
+        public DbSet<ScheduleZoneItem> ScheduleZoneItems => Set<ScheduleZoneItem>();
         public DbSet<DeviceDisplay> DeviceDisplays => Set<DeviceDisplay>();
 
         protected override void OnModelCreating(ModelBuilder builder)
@@ -177,18 +178,40 @@ namespace paneo_management_backend.DB
                     .HasForeignKey<ScheduleRecurring>(r => r.ScheduleId)
                     .OnDelete(DeleteBehavior.Cascade);
 
+                e.Property(x => x.ContentLayout).IsRequired().HasMaxLength(32).HasDefaultValue("full");
+                e.Property(x => x.ContentEndMode)
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasConversion<string>();
+                e.Property(x => x.ContentTimeZoneId).IsRequired().HasMaxLength(64).HasDefaultValue("Europe/Vienna");
+
+                e.HasMany(x => x.Zones)
+                    .WithOne(z => z.Schedule)
+                    .HasForeignKey(z => z.ScheduleId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
-            builder.Entity<ScheduleFile>(e =>
+            builder.Entity<ScheduleZone>(e =>
             {
-                e.ToTable("ScheduleFiles");
-                e.HasKey(x => new { x.ScheduleId, x.FileKey });
-                e.Property(x => x.FileKey).HasMaxLength(1024);
+                e.ToTable("ScheduleZones");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Mode).IsRequired().HasMaxLength(16).HasConversion<string>();
+                e.HasIndex(x => new { x.ScheduleId, x.Index }).IsUnique();
 
-                e.HasOne<Schedule>()
-                    .WithMany(s => s.Files)
-                    .HasForeignKey(x => x.ScheduleId)
+                e.HasMany(x => x.Items)
+                    .WithOne(i => i.Zone)
+                    .HasForeignKey(i => i.ZoneId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<ScheduleZoneItem>(e =>
+            {
+                e.ToTable("ScheduleZoneItems");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.FileKey).IsRequired().HasMaxLength(1024);
+                e.Property(x => x.Fit).IsRequired().HasMaxLength(16).HasConversion<string>();
+                e.HasIndex(x => new { x.ZoneId, x.Order }).IsUnique();
+                e.HasIndex(x => x.FileKey);
             });
         }
     }

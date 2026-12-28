@@ -17,7 +17,7 @@ namespace paneo_management_backend.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -525,6 +525,28 @@ namespace paneo_management_backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ContentEndMode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<TimeOnly?>("ContentEndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("ContentLayout")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("full");
+
+                    b.Property<string>("ContentTimeZoneId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("Europe/Vienna");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -559,20 +581,6 @@ namespace paneo_management_backend.Migrations
                     b.HasIndex("WorkerId");
 
                     b.ToTable("Schedules", (string)null);
-                });
-
-            modelBuilder.Entity("paneo_management_backend.Model.ScheduleFile", b =>
-                {
-                    b.Property<int>("ScheduleId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("FileKey")
-                        .HasMaxLength(1024)
-                        .HasColumnType("character varying(1024)");
-
-                    b.HasKey("ScheduleId", "FileKey");
-
-                    b.ToTable("ScheduleFiles", (string)null);
                 });
 
             modelBuilder.Entity("paneo_management_backend.Model.ScheduleRecurring", b =>
@@ -620,6 +628,85 @@ namespace paneo_management_backend.Migrations
                         .IsUnique();
 
                     b.ToTable("ScheduleRecurring");
+                });
+
+            modelBuilder.Entity("paneo_management_backend.Model.ScheduleZone", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<float>("Height")
+                        .HasColumnType("real");
+
+                    b.Property<int>("Index")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("integer");
+
+                    b.Property<float>("Width")
+                        .HasColumnType("real");
+
+                    b.Property<float>("X")
+                        .HasColumnType("real");
+
+                    b.Property<float>("Y")
+                        .HasColumnType("real");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScheduleId", "Index")
+                        .IsUnique();
+
+                    b.ToTable("ScheduleZones", (string)null);
+                });
+
+            modelBuilder.Entity("paneo_management_backend.Model.ScheduleZoneItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FileKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<string>("Fit")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PdfPageSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ZoneId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileKey");
+
+                    b.HasIndex("ZoneId", "Order")
+                        .IsUnique();
+
+                    b.ToTable("ScheduleZoneItems", (string)null);
                 });
 
             modelBuilder.Entity("paneo_management_backend.Model.Worker", b =>
@@ -839,15 +926,6 @@ namespace paneo_management_backend.Migrations
                     b.Navigation("Worker");
                 });
 
-            modelBuilder.Entity("paneo_management_backend.Model.ScheduleFile", b =>
-                {
-                    b.HasOne("paneo_management_backend.Model.Schedule", null)
-                        .WithMany("Files")
-                        .HasForeignKey("ScheduleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("paneo_management_backend.Model.ScheduleRecurring", b =>
                 {
                     b.HasOne("paneo_management_backend.Model.Schedule", "Schedule")
@@ -859,6 +937,28 @@ namespace paneo_management_backend.Migrations
                     b.Navigation("Schedule");
                 });
 
+            modelBuilder.Entity("paneo_management_backend.Model.ScheduleZone", b =>
+                {
+                    b.HasOne("paneo_management_backend.Model.Schedule", "Schedule")
+                        .WithMany("Zones")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("paneo_management_backend.Model.ScheduleZoneItem", b =>
+                {
+                    b.HasOne("paneo_management_backend.Model.ScheduleZone", "Zone")
+                        .WithMany("Items")
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Zone");
+                });
+
             modelBuilder.Entity("paneo_management_backend.Model.Devices", b =>
                 {
                     b.Navigation("Displays");
@@ -866,9 +966,14 @@ namespace paneo_management_backend.Migrations
 
             modelBuilder.Entity("paneo_management_backend.Model.Schedule", b =>
                 {
-                    b.Navigation("Files");
-
                     b.Navigation("Recurring");
+
+                    b.Navigation("Zones");
+                });
+
+            modelBuilder.Entity("paneo_management_backend.Model.ScheduleZone", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }
