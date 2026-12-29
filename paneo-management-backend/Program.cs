@@ -78,6 +78,8 @@ builder.Services.AddScoped<CaService>();
 // The normal API/BFF ports stay without client certificates (browsers would prompt otherwise).
 builder.Services.AddGrpc();
 builder.Services.AddSingleton<WorkerTlsCertificates>();
+// Terminal, updates and services of devices: WebSocket (browser) <-> gRPC (worker).
+builder.Services.AddSingleton<DeviceSessions>();
 builder.Services.AddHostedService<MasterTlsRenewalBackground>();
 
 var grpcPort = builder.Configuration.GetValue<int?>("Grpc:Port")
@@ -447,6 +449,7 @@ app.Use(async (ctx, next) =>
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
 
 // BFF endpoints (/auth/login/{provider}, /auth/login/local, /auth/user, /auth/logout) live in Controllers/AuthBFFController.cs.
 app.MapControllers();

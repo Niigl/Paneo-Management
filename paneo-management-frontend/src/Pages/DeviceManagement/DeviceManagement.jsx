@@ -1,6 +1,7 @@
 // src/Pages/DeviceManagement/DeviceManagement.jsx
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
+import { Link } from "react-router-dom";
 import { deviceService } from "../../Services/devicesService";
 import { workerService } from "../../Services/workerService";
 import PageHeader from "../../Layout/PageHeader";
@@ -9,7 +10,7 @@ import {
     Banner, CertInfo, CheckIcon, Dialog, Fingerprint, IconButton,
     RefreshIcon, SearchIcon, Svg, TrashIcon, XIcon,
 } from "../../Components/AdminUi";
-import { DEVICE_STATUS, deviceStatusOf, formatBytes, formatUptime } from "./deviceStatus";
+import { canManage, DEVICE_STATUS, deviceStatusOf, formatBytes, formatUptime } from "./deviceStatus";
 
 // Neue Registrierungen sollen ohne Klick auftauchen
 const AUTO_REFRESH_MS = 15_000;
@@ -457,6 +458,16 @@ function DeviceRow({ device: d, busy, onApprove, onReject, onRevoke, onDelete })
                     </div>
                 ) : (
                     <div className="flex justify-end gap-1">
+                        {canManage(d) && (
+                            <Link
+                                to={`/devices/${d.id}`}
+                                aria-label="Verwalten"
+                                title="Verwalten (Terminal, Updates, Services)"
+                                className="grid h-8 w-8 place-items-center rounded-button border border-fg/10 text-muted transition-colors hover:border-success/40 hover:bg-success/10 hover:text-success"
+                            >
+                                <TerminalIcon />
+                            </Link>
+                        )}
                         {canRevoke && (
                             <IconButton label="Widerrufen" onClick={onRevoke} disabled={busy} danger><BanIcon /></IconButton>
                         )}
@@ -859,6 +870,9 @@ function MonitorIcon() {
 }
 function PlusIcon() {
     return <Svg><path d="M12 5v14M5 12h14" /></Svg>;
+}
+function TerminalIcon() {
+    return <Svg><path d="m5 7 5 5-5 5M13 17h6" /></Svg>;
 }
 function BanIcon() {
     return <Svg><circle cx="12" cy="12" r="8" /><path d="m6.5 6.5 11 11" /></Svg>;

@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <Protobuf Include="Protos\schedule.proto" ProtoRoot="Protos" GrpcServices="None" />
+    <Protobuf Include="Protos\session.proto" ProtoRoot="Protos" GrpcServices="None" />
     <Protobuf Include="Protos\worker.proto" ProtoRoot="Protos" GrpcServices="Server" />
   </ItemGroup>
 

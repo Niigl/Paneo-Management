@@ -34,3 +34,7 @@ export function formatUptime(seconds) {
     if (h > 0) return `${h} h ${m} min`;
     return `${m} min`;
 }
+
+// Terminal, Updates und Services gibt es nur für verbundene Linux-Geräte (das Backend prüft dasselbe)
+export const canManage = (d) =>
+    d.status === "Registered" && d.deviceOS !== "custom" && !/^windows/i.test(d.deviceOS ?? "");

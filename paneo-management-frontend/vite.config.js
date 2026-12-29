@@ -20,7 +20,8 @@ export default defineConfig(({ mode }) => {
         server: {
             port: 59862,
             proxy: {
-                '/api': backend,
+                // ws: Terminal / Geräteverwaltung läuft über WebSockets
+                '/api': { ...backend, ws: true },
                 '/auth': backend,
                 '/signin-oidc': backend,
                 '/signout-callback-oidc': backend,

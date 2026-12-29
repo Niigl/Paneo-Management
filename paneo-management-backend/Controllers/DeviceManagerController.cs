@@ -18,8 +18,11 @@ namespace paneo_management_backend.Controllers
         private readonly ApplicationDbContext _db;
         private readonly CaService _ca;
 
-        public DeviceManagerController(ApplicationDbContext db, CaService ca)
+        private readonly DeviceSessions _sessions;
+
+        public DeviceManagerController(ApplicationDbContext db, CaService ca, DeviceSessions sessions)
         {
+            _sessions = sessions;
             _db = db;
             _ca = ca;
         }
@@ -115,6 +118,7 @@ namespace paneo_management_backend.Controllers
                 return Conflict("Device was changed by someone else, please reload");
             }
 
+            _sessions.CloseDevice(device.Id);
             return Ok(new { deviceId = device.Id, status = device.Status.ToString() });
         }
 
@@ -246,6 +250,7 @@ namespace paneo_management_backend.Controllers
 
             _db.Devices.Remove(device);
             await _db.SaveChangesAsync();
+            _sessions.CloseDevice(id);
 
             return NoContent();
         }

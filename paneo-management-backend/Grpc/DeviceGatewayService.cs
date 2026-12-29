@@ -8,6 +8,7 @@ using Amazon.S3.Model;
 using Google.Protobuf;
 using Grpc.Core;
 using Paneo.Content.V1;
+using Paneo.Session.V1;
 using Microsoft.EntityFrameworkCore;
 using paneo_management_backend.DB;
 using paneo_management_backend.Model;
@@ -41,9 +42,14 @@ namespace paneo_management_backend.Grpc
         private readonly IAmazonS3 _s3;
         private readonly string _bucket;
 
+        private readonly DeviceSessions _sessions;
+        private readonly IHostApplicationLifetime _lifetime;
+
         public DeviceGatewayService(ApplicationDbContext db, CaService ca, IAmazonS3 s3, IConfiguration configuration,
-            ILogger<DeviceGatewayService> log)
+            ILogger<DeviceGatewayService> log, DeviceSessions sessions, IHostApplicationLifetime lifetime)
         {
+            _sessions = sessions;
+            _lifetime = lifetime;
             _s3 = s3;
             _bucket = configuration["S3:BucketName"]
                       ?? throw new InvalidOperationException("S3:BucketName fehlt!");
@@ -338,6 +344,46 @@ namespace paneo_management_backend.Grpc
                 while ((read = await obj.ResponseStream.ReadAsync(buffer, ct)) > 0)
                     await responseStream.WriteAsync(new FileChunk { Data = ByteString.CopyFrom(buffer, 0, read) }, ct);
             }
+        }
+
+        public override async Task ListenSessions(
+            ListenSessionsRequest request, IServerStreamWriter<SessionRequest> responseStream, ServerCallContext context)
+        {
+            var worker = await AuthenticateWorkerAsync(context);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(
+                context.CancellationToken, _lifetime.ApplicationStopping);
+            var channel = _sessions.Listen(worker.Id);
+            try
+            {
+                await foreach (var session in channel.Reader.ReadAllAsync(stop.Token))
+                    await responseStream.WriteAsync(session, stop.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Worker disconnected or the management stops.
+            }
+            finally
+            {
+                _sessions.Remove(worker.Id, channel);
+            }
+        }
+
+        public override async Task RelaySession(
+            IAsyncStreamReader<SessionFrame> requestStream, IServerStreamWriter<SessionFrame> responseStream,
+            ServerCallContext context)
+        {
+            var worker = await AuthenticateWorkerAsync(context);
+            var ct = context.CancellationToken;
+
+            var session = await requestStream.MoveNext(ct)
+                ? _sessions.Find(requestStream.Current.SessionId, worker.Id)
+                : null;
+            var relay = new SessionRelay(requestStream, responseStream, requestStream.Current?.CertThumbprint ?? "");
+            if (session is null || !session.Relay.TrySetResult(relay))
+                throw new RpcException(new Status(StatusCode.NotFound, "Unknown session"));
+
+            // The browser side (DeviceSessionController) moves the frames.
+            await relay.Done.Task;
         }
 
         /// <summary>Worker + device certificate check for calls on behalf of an approved device.</summary>

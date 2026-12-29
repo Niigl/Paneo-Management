@@ -64,6 +64,10 @@ namespace paneo_management_backend.DTOs
     public static class DeviceManagerDefaults
     {
         public const string ManualDeviceOS = "custom";
+
+        /// <summary>Remote management exists for Linux devices only (self-registered, not Windows).</summary>
+        public static bool IsLinux(string deviceOs) =>
+            deviceOs != ManualDeviceOS && !deviceOs.StartsWith("Windows", StringComparison.OrdinalIgnoreCase);
     }
 
     public class ManualDisplayDto
