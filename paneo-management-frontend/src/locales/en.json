@@ -1,0 +1,25 @@
+{
+  "login": {
+    "signInOidc": "Sign in with",
+    "loginHeadTitle": "Plan, publish and manage your content in one place",
+    "createAccount": "Create one",
+    "loginAccount": "Sign in",
+    "createAccountBtn": "Create account",
+    "loginAccountBtn": "Sign in",
+    "creatingAccount": "Creating account...",
+    "signingAccount": "Sign in...",
+    "noAccount": "No account yet?",
+    "Account": "Already have an account?",
+    "welcomeBackTitle": "Welcome back",
+    "createAccountTitle": "Create account",
+    "signInTitle": "Sign in with your account to continue",
+    "createTitle": "Register a local account with your email",
+    "emailSeparator": "or with email",
+    "emailExample": "name@company.com",
+    "password": "Passwort",
+    "passwordSecurity": "At least 12 characters with upper and lower case letters, a digit and a special character",
+    "passwordRepeat": "Repeat password",
+    "name": "Name",
+    "email": "Email"
+  }
+}

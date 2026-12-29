@@ -12,6 +12,7 @@ import { relativeTime } from "../../utils/format";
 import { WORKER_STATUS } from "../Worker/workerStatus";
 import { useUser } from "../../Auth/UserContext";
 import { hasRole } from "../../Auth/access";
+import { useTranslation } from "react-i18next";
 
 // Ergebnis eines Requests: { data } oder { error }
 const settle = (promise) =>
@@ -56,6 +57,9 @@ export default function Dashboard() {
         }, rootRef);
         return () => ctx.revert();
     }, [state]);
+
+    // Translation via i18n
+    const { t } = useTranslation();
 
     const stats = useMemo(() => {
         if (!state) return null;

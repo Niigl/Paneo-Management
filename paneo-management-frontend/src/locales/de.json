@@ -1,0 +1,25 @@
+{
+  "login": {
+    "signInOidc": "Anmelden mit",
+    "loginHeadTitle": "Inhalte planen, veröffentlichen und verwalten",
+    "createAccount": "Erstelle eines",
+    "loginAccount": "Anmelden",
+    "createAccountBtn": "Erstelle Konto",
+    "loginAccountBtn": "Anmelden",
+    "creatingAccount": "Erstelle Konto...",
+    "signingAccount": "Anmelden...",
+    "noAccount": "Noch kein Konto?",
+    "Account": "Bereits ein Konto erstellt?",
+    "welcomeBackTitle": "Willkommen zurück",
+    "createAccountTitle": "Neues Konto",
+    "signInTitle": "Melde dich mit deinem Konto an um fortzufahren",
+    "createTitle": "Erstelle ein neues lokales Konto mit deiner E-Mail",
+    "emailSeparator": "oder mit email",
+    "emailExample": "vorname.nachname@unternehmen.at",
+    "password": "Passwort",
+    "passwordSecurity": "Mindestens 12 Zeichen mit Groß- und Kleinbuchstaben, einer Ziffer und einem Sonderzeichen",
+    "passwordRepeat": "Wiederhole dein Passwort",
+    "name": "Name",
+    "email": "Email"
+  }
+}

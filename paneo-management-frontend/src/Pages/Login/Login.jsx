@@ -6,6 +6,7 @@ import { gsap } from "gsap";
 import { authService } from "../../Services/authService";
 import { errorMessage } from "../../utils/account";
 import "./Login.css";
+import { useTranslation } from "react-i18next";
 
 function MailIcon(props) {
     return (
@@ -59,6 +60,9 @@ export default function Login() {
             default: return "Sign-in failed. Please try again.";
         }
     });
+
+    // Translation via i18n
+    const { t } = useTranslation();
 
     // Where the user wanted to go before being sent to /login
     const from = location.state?.from;
@@ -160,16 +164,13 @@ export default function Login() {
                         <span className="grid h-10 w-10 place-items-center rounded-button bg-white/90 backdrop-blur">
                             <img src="/paneo-logo.png" alt="" className="h-6 w-6" />
                         </span>
-                        <span className="text-lg font-semibold tracking-tight">Paneo</span>
+                        <span className="text-lg font-semibold tracking-tight">OpenPaneo</span>
                     </div>
 
                     <div className="login-hero-text max-w-md space-y-4">
                         <h2 className="text-4xl font-semibold leading-tight tracking-tight">
-                            Plan, publish and manage your content in one place.
+                            {t("login.loginHeadTitle")}
                         </h2>
-                        <p className="text-sm text-white/70">
-                            Sign in to continue to your workspace.
-                        </p>
                     </div>
                 </div>
             </aside>
@@ -182,13 +183,13 @@ export default function Login() {
                         <span className="grid h-10 w-10 place-items-center rounded-button bg-surface">
                             <img src="/paneo-logo.png" alt="" className="h-6 w-6 dark:invert" />
                         </span>
-                        <span className="text-lg font-semibold tracking-tight">Paneo</span>
+                        <span className="text-lg font-semibold tracking-tight">OpenPaneo</span>
                     </div>
 
                     <header className="mb-8">
-                        <h1 className="text-3xl font-semibold tracking-tight">{registering ? "Create account" : "Welcome back"}</h1>
+                        <h1 className="text-3xl font-semibold tracking-tight">{registering ? t("login.createAccountTitle") : t("login.welcomeBackTitle")}</h1>
                         <p className="mt-2 text-sm text-muted">
-                            {registering ? "Register a local account with your email." : "Sign in with your account to continue."}
+                            {registering ? t("login.createTitle") : t("login.signInTitle")}
                         </p>
                     </header>
 
@@ -203,7 +204,7 @@ export default function Login() {
                                         onClick={() => login("keycloak", returnTo)}
                                     >
                                         <img src="/keycloak.svg" alt="" width="20" height="20" />
-                                        Sign in with KeyCloak
+                                        {t("login.signInOidc")} KeyCloak
                                     </button>
                                 )}
 
@@ -215,14 +216,14 @@ export default function Login() {
                                         onClick={() => login("entra", returnTo)}
                                     >
                                         <img src="/microsoft.png" alt="" width="21" height="21" />
-                                        Sign in with Microsoft
+                                        {t("login.signInOidc")} Microsoft
                                     </button>
                                 )}
                             </div>
 
                             <div className="my-7 flex items-center gap-4 text-xs uppercase tracking-wider text-muted">
                                 <span className="h-px flex-1 bg-fg/10" />
-                                or with email
+                                {t("login.emailSeparator")}
                                 <span className="h-px flex-1 bg-fg/10" />
                             </div>
                         </>
@@ -231,7 +232,7 @@ export default function Login() {
                     <form onSubmit={onSubmit} className="space-y-4">
                         {registering && (
                             <div className="space-y-1.5">
-                                <label htmlFor="fullName" className="text-sm font-medium">Name</label>
+                                <label htmlFor="fullName" className="text-sm font-medium">{t("login.name")}</label>
                                 <input
                                     id="fullName"
                                     type="text"
@@ -245,13 +246,13 @@ export default function Login() {
                         )}
 
                         <div className="space-y-1.5">
-                            <label htmlFor="email" className="text-sm font-medium">Email</label>
+                            <label htmlFor="email" className="text-sm font-medium">{t("login.email")}</label>
                             <div className="relative">
                                 <MailIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                                 <input
                                     id="email"
                                     type="email"
-                                    placeholder="name@company.com"
+                                    placeholder={t("login.emailExample")}
                                     autoComplete="username"
                                     required
                                     value={email}
@@ -262,7 +263,7 @@ export default function Login() {
                         </div>
 
                         <div className="space-y-1.5">
-                            <label htmlFor="password" className="text-sm font-medium">Password</label>
+                            <label htmlFor="password" className="text-sm font-medium">{t("login.password")}</label>
                             <div className="relative">
                                 <LockIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                                 <input
@@ -288,7 +289,7 @@ export default function Login() {
 
                         {registering && (
                             <div className="space-y-1.5">
-                                <label htmlFor="confirm" className="text-sm font-medium">Repeat password</label>
+                                <label htmlFor="confirm" className="text-sm font-medium">{t("login.passwordRepeat")}</label>
                                 <input
                                     id="confirm"
                                     type={showPassword ? "text" : "password"}
@@ -299,7 +300,7 @@ export default function Login() {
                                     className={`${inputClass} !pl-4`}
                                 />
                                 <p className="text-xs text-muted">
-                                    At least 12 characters with upper and lower case letters, a digit and a special character.
+                                    {t("login.passwordSecurity")}
                                 </p>
                             </div>
                         )}
@@ -322,11 +323,11 @@ export default function Login() {
                             {busy ? (
                                 <>
                                     <Spinner className="h-4 w-4 animate-spin" />
-                                    {registering ? "Creating account…" : "Signing in…"}
+                                    {registering ? t("login.creatingAccount") : t("login.signingAccount")}
                                 </>
                             ) : (
                                 <>
-                                    {registering ? "Create account" : "Sign in"}
+                                        {registering ? t("login.createAccountBtn") : t("login.loginAccountBtn")}
                                     <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
                                 </>
                             )}
@@ -335,15 +336,15 @@ export default function Login() {
 
                     {(canRegister || registering) && (
                         <p className="mt-6 text-center text-sm text-muted">
-                            {registering ? "Already have an account?" : "No account yet?"}{" "}
+                            {registering ? t("login.Account") : t("login.noAccount")}{" "}
                             <button type="button" onClick={switchMode} className="cursor-pointer font-medium text-fg underline underline-offset-2">
-                                {registering ? "Sign in" : "Create one"}
+                                {registering ? t("login.loginAccount") : t("login.createAccount")}
                             </button>
                         </p>
                     )}
 
                     <p className="mt-10 text-center text-xs text-muted">
-                        © {new Date().getFullYear()} Paneo
+                        © 2026 OpenPaneo
                     </p>
                 </div>
             </main>

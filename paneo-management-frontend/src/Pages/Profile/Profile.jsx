@@ -7,6 +7,7 @@ import { Banner } from "../../Components/AdminUi";
 import { useUser } from "../../Auth/UserContext";
 import { profileService } from "../../Services/profileService";
 import { errorMessage, PASSWORD_HINT } from "../../utils/account";
+import { useTranslation } from "react-i18next";
 
 export default function Profile() {
     const user = useUser();
@@ -23,6 +24,8 @@ export default function Profile() {
         { label: "Anmeldung", value: user?.provider },
         { label: "Rollen", value: user?.roles?.join(", ") },
     ];
+
+    const { i18n } = useTranslation();
 
     return (
         <section>
@@ -45,6 +48,30 @@ export default function Profile() {
                         Dein Passwort wird beim Identity-Provider (Keycloak bzw. Microsoft) verwaltet und kann nur dort geändert werden.
                     </p>
                 )}
+
+                <div className="rounded-card border border-fg/10 bg-bg p-6 text-sm">
+                    <p className="text-xs text-muted">Sprache</p>
+                    <div className="mt-2 flex gap-2">
+                        {[
+                            { code: "de", label: "Deutsch" },
+                            { code: "en", label: "English" },
+                        ].map((lang) => (
+                            <button
+                                key={lang.code}
+                                type="button"
+                                onClick={() => i18n.changeLanguage(lang.code)}
+                                aria-pressed={i18n.resolvedLanguage === lang.code}
+                                className={`rounded-card border px-4 py-2 ${i18n.resolvedLanguage === lang.code
+                                        ? "border-fg bg-fg text-bg"
+                                        : "border-fg/10 hover:bg-fg/5"
+                                    }`}
+                            >
+                                {lang.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
             </div>
         </section>
     );
@@ -56,6 +83,7 @@ function PasswordForm() {
     const [values, setValues] = useState(EMPTY);
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState(null); // { type, text }
+    const { i18n } = useTranslation();
 
     const set = (key) => (e) => setValues((v) => ({ ...v, [key]: e.target.value }));
 
