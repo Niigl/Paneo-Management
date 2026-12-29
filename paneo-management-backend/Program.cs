@@ -242,7 +242,7 @@ builder.Services.AddAuthentication(options =>
 
     })
     // 5) BFF login: OIDC code flow + PKCE against Keycloak, result is stored in the cookie above.
-    .AddOpenIdConnect(BffDefaults.KeyCloakScheme, o =>
+    .When(OidcProviders.IsKeyCloakConfigured(builder.Configuration), auth => auth.AddOpenIdConnect(BffDefaults.KeyCloakScheme, o =>
     {
         o.SignInScheme = cookieScheme;
         o.Authority = keyCloakSettings["Authority"];
@@ -279,10 +279,10 @@ builder.Services.AddAuthentication(options =>
         };
         o.Events.OnRemoteFailure = RedirectToLoginWithError;
         o.Events.OnTicketReceived = ctx => ProviderUserHelper.SaveProviderUserAsync(ctx, BffDefaults.KeyCloak);
-    })
+    }))
     // 6) BFF login: OIDC code flow + PKCE against Entra ID, result is stored in the cookie above.
     //    Own callback paths, so it does not collide with the Keycloak handler on /signin-oidc.
-    .AddOpenIdConnect(BffDefaults.EntraScheme, o =>
+    .When(OidcProviders.IsEntraConfigured(builder.Configuration), auth => auth.AddOpenIdConnect(BffDefaults.EntraScheme, o =>
     {
         o.SignInScheme = cookieScheme;
         o.Authority = $"{azureAdSettings["Instance"]!.TrimEnd('/')}/{azureAdSettings["TenantId"]}/v2.0";
@@ -313,7 +313,7 @@ builder.Services.AddAuthentication(options =>
         o.Events.OnRemoteFailure = RedirectToLoginWithError;
         o.Events.OnTicketReceived = ctx => ProviderUserHelper.SaveProviderUserAsync(ctx, BffDefaults.Entra);
 
-    })
+    }))
     // 7) Entra bearer tokens.
     .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"), jwtBearerScheme: "AzureAuth");
 

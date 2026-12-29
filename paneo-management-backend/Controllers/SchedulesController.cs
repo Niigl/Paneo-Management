@@ -103,7 +103,7 @@ namespace paneo_management_backend.Controllers
             return null;
         }
 
-        [Authorize(Policy = "SchedulerOnly")]
+        [Authorize(Policy = "User")]
         [HttpGet("allSchedules")]
         public async Task<ActionResult<List<ScheduleDTO>>> GetAllSchedules()
         {

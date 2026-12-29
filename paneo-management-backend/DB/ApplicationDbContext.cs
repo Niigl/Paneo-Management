@@ -10,6 +10,8 @@ namespace paneo_management_backend.DB
 
         public DbSet<ProviderUser> ProviderUsers => Set<ProviderUser>();
 
+        public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+
         public DbSet<Devices> Devices => Set<Devices>();
 
         public DbSet<Worker> Workers => Set<Worker>();
@@ -23,6 +25,14 @@ namespace paneo_management_backend.DB
         {
             base.OnModelCreating(builder);
             builder.Entity<ApplicationUser>().ToTable("Users");
+
+            builder.Entity<AppSetting>(e =>
+            {
+                e.ToTable("AppSettings");
+                e.HasKey(x => x.Key);
+                e.Property(x => x.Key).HasMaxLength(100);
+                e.Property(x => x.Value).IsRequired().HasMaxLength(500);
+            });
 
             builder.Entity<ProviderUser>(e =>
             {

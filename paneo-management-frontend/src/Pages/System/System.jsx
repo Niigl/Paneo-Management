@@ -5,6 +5,8 @@ import { gsap } from "gsap";
 import PageHeader from "../../Layout/PageHeader";
 import { systemService } from "../../Services/systemService";
 import { httpText, interpret, parseHealth } from "./systemHealth";
+import RegistrationCard from "./RegistrationCard";
+import { useUser } from "../../Auth/UserContext";
 
 const REFRESH_MS = 30000;
 const HISTORY = 20;
@@ -38,6 +40,7 @@ function since(date, now) {
 }
 
 export default function System() {
+    const isAdmin = useUser()?.roles?.includes("Admin");
     const [services, setServices] = useState(null);
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -134,6 +137,8 @@ export default function System() {
                     </>
                 }
             />
+
+            {isAdmin && <RegistrationCard />}
 
             {error && (
                 <div role="alert" className="mb-6 rounded-button border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">

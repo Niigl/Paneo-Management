@@ -10,6 +10,8 @@ import { userManagementService } from "../../Services/userManagementService";
 import { fileKind, formatSize } from "../FileExplorer/fileUtils";
 import { relativeTime } from "../../utils/format";
 import { WORKER_STATUS } from "../Worker/workerStatus";
+import { useUser } from "../../Auth/UserContext";
+import { hasRole } from "../../Auth/access";
 
 // Ergebnis eines Requests: { data } oder { error }
 const settle = (promise) =>
@@ -25,17 +27,21 @@ function greeting() {
 export default function Dashboard() {
     const [state, setState] = useState(null);
     const rootRef = useRef(null);
+    // Devices, workers, files and users are admin data: other roles neither load nor see them.
+    const user = useUser();
+    const isAdmin = hasRole(user, "Admin");
 
     useEffect(() => {
+        const adminData = (load) => (isAdmin ? settle(load()) : Promise.resolve({ data: [] }));
         Promise.all([
             settle(profileService.me()),
-            settle(deviceService.collectDevices()),
-            settle(workerService.collectWorkers()),
-            settle(storageService.collectFiles()),
-            settle(userManagementService.collectUsers()),
+            adminData(deviceService.collectDevices),
+            adminData(workerService.collectWorkers),
+            adminData(storageService.collectFiles),
+            adminData(userManagementService.collectUsers),
         ]).then(([profile, devices, workers, files, users]) =>
             setState({ profile, devices, workers, files, users }));
-    }, []);
+    }, [isAdmin]);
 
     useLayoutEffect(() => {
         if (!state) return;
@@ -112,13 +118,15 @@ export default function Dashboard() {
                             {greeting()}{firstName ? `, ${firstName}` : ""}
                         </h1>
                         <p className="max-w-lg text-sm text-white/70">
-                            {stats.pending.length > 0
+                            {!isAdmin
+                                ? "Schön, dass du da bist."
+                                : stats.pending.length > 0
                                 ? `${stats.pending.length} Worker-Anfrage${stats.pending.length === 1 ? " wartet" : "n warten"} auf deine Freigabe.`
                                 : "Alles erledigt – es warten keine offenen Anfragen."}
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    {isAdmin && <div className="flex flex-wrap gap-2">
                         <Link
                             to="/files"
                             className="inline-flex items-center gap-2 rounded-button bg-white px-4 py-2.5 text-sm font-medium text-[#0d1b2a] transition hover:bg-white/90"
@@ -131,14 +139,22 @@ export default function Dashboard() {
                         >
                             <PlusIcon /> Gerät hinzufügen
                         </Link>
-                    </div>
+                    </div>}
+                    {!isAdmin && hasRole(user, "Scheduler") && (
+                        <Link
+                            to="/schedules"
+                            className="inline-flex items-center gap-2 rounded-button bg-white px-4 py-2.5 text-sm font-medium text-[#0d1b2a] transition hover:bg-white/90"
+                        >
+                            Zu den Zeitplänen
+                        </Link>
+                    )}
                 </div>
             </div>
 
             {profile.error && <Alert>{profile.error}</Alert>}
 
             {/* Kennzahlen */}
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {isAdmin && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard
                     to="/devices"
                     label="Geräte"
@@ -176,12 +192,12 @@ export default function Dashboard() {
                             : ""
                     }
                 />
-            </div>
+            </div>}
 
             <div className="grid gap-6 lg:grid-cols-3">
 
                 {/* Worker-Anfragen */}
-                <Card
+                {isAdmin && <Card
                     className="lg:col-span-2"
                     title="Offene Worker-Anfragen"
                     action={<CardLink to="/workers">Alle Worker</CardLink>}
@@ -215,7 +231,7 @@ export default function Dashboard() {
                             )}
                         </>
                     )}
-                </Card>
+                </Card>}
 
                 {/* Profil */}
                 <Card title="Mein Profil">
@@ -240,7 +256,7 @@ export default function Dashboard() {
                 </Card>
 
                 {/* Zuletzt hochgeladen */}
-                <Card
+                {isAdmin && <Card
                     className="lg:col-span-2"
                     title="Zuletzt hochgeladen"
                     action={<CardLink to="/files">Alle Dateien</CardLink>}
@@ -263,16 +279,16 @@ export default function Dashboard() {
                             ))}
                         </ul>
                     )}
-                </Card>
+                </Card>}
 
                 {/* Speicher nach Typ */}
-                <Card title="Speicher nach Typ">
+                {isAdmin && <Card title="Speicher nach Typ">
                     {files.error ? (
                         <Muted>{accessText(files.error)}</Muted>
                     ) : (
                         <Breakdown counts={stats.byKind} total={files.data.length} />
                     )}
-                </Card>
+                </Card>}
             </div>
         </section>
     );

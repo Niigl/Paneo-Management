@@ -4,6 +4,7 @@ import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { logout } from "../Auth/Auth";
 import { useUser } from "../Auth/UserContext";
+import { canAccess } from "../Auth/access";
 import { getTheme, setTheme } from "../styles/themeMode";
 
 const NAV_SECTIONS = [
@@ -55,6 +56,11 @@ export default function Navigation() {
     const user = useUser();
     const [theme, setThemeState] = useState(getTheme);
 
+    // Only the areas the role may open; sections without any entry disappear.
+    const sections = NAV_SECTIONS
+        .map((section) => ({ ...section, items: section.items.filter((item) => canAccess(user, item.to)) }))
+        .filter((section) => section.items.length > 0);
+
     function toggleTheme() {
         const next = theme === "dark" ? "light" : "dark";
         setTheme(next);
@@ -74,7 +80,7 @@ export default function Navigation() {
             </div>
 
             <div className="flex flex-col gap-6">
-                {NAV_SECTIONS.map((section) => (
+                {sections.map((section) => (
                     <div key={section.title}>
                         <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wider text-muted/80">
                             {section.title}
@@ -111,15 +117,17 @@ export default function Navigation() {
                 </button>
 
                 <div className="flex items-center gap-3 rounded-card border border-fg/10 bg-bg p-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-semibold text-accent">
-                        {initials(user?.name)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-fg">{user?.name ?? "Unbekannt"}</p>
-                        {user?.provider && (
-                            <p className="truncate text-xs capitalize text-muted">{user.provider}</p>
-                        )}
-                    </div>
+                    <NavLink to="/profile" title="Profil" className="flex min-w-0 flex-1 items-center gap-3 rounded-md transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/15">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-semibold text-accent">
+                            {initials(user?.name)}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-fg">{user?.name ?? "Unbekannt"}</span>
+                            {user?.provider && (
+                                <span className="block truncate text-xs capitalize text-muted">{user.provider}</span>
+                            )}
+                        </span>
+                    </NavLink>
                     <button
                         type="button"
                         onClick={logout}

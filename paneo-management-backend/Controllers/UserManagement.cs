@@ -41,9 +41,9 @@ public class UsersManagementController : ControllerBase
             {
                 Id = u.Id,
                 Source = "local",
-                FullName = u.UserName ?? "",
-                Email = u.Email ?? ""
-
+                FullName = u.FullName,
+                Email = u.Email ?? "",
+                Role = u.Role
             })
             .ToListAsync();
 
@@ -53,6 +53,46 @@ public class UsersManagementController : ControllerBase
             .ToList();
 
         return Ok(all);
+    }
+
+    // Creating users stays possible while self-registration is disabled.
+    [Authorize(Policy = "AdminOnly")]
+    [HttpPost]
+    public async Task<IActionResult> CreateUser([FromBody] createUserDto dto)
+    {
+        if (!UserRoles.All.Contains(dto.Role))
+            return BadRequest(new { message = "Invalid role" });
+
+        var result = await LocalAccounts.CreateAsync(_userManager, dto.FullName, dto.Email, dto.Password, dto.Role);
+        if (!result.Succeeded)
+            return BadRequest(LocalAccounts.Error("User creation failed.", result));
+
+        return NoContent();
+    }
+
+    // Sets a new password for another local user (no old password needed).
+    // The own password is changed in the profile, which asks for the current one.
+    [Authorize(Policy = "AdminOnly")]
+    [HttpPut("{id}/password")]
+    public async Task<IActionResult> SetPassword(string id, [FromBody] setPasswordDto dto)
+    {
+        if (id == User.GetUserId())
+            return BadRequest(new { message = "Change your own password in your profile." });
+
+        var user = await _userManager.FindByIdAsync(id);
+        if (user is null)
+            return NotFound(new { message = "User not found" });
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await _userManager.ResetPasswordAsync(user, token, dto.Password);
+        if (!result.Succeeded)
+            return BadRequest(LocalAccounts.Error("Password change failed.", result));
+
+        // Also unlocks an account that was locked because of failed logins.
+        await _userManager.SetLockoutEndDateAsync(user, null);
+        await _userManager.ResetAccessFailedCountAsync(user);
+
+        return NoContent();
     }
 
     [Authorize(Policy = "AdminOnly")]

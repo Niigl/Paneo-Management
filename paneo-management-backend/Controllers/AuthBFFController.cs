@@ -1,5 +1,7 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +33,34 @@ namespace paneo_management_backend.Controllers
             _userManager = userManager;
             _signInManager = signInManager;
             _logger = logger;
+        }
+
+        // The providers the login page offers: set up and their discovery document can be loaded.
+        [HttpGet("providers")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetProviders(
+            [FromServices] IAuthenticationSchemeProvider schemes,
+            [FromServices] IOptionsMonitor<OpenIdConnectOptions> options)
+        {
+            var available = new List<string>();
+            foreach (var (provider, scheme) in OidcSchemes)
+            {
+                if (await schemes.GetSchemeAsync(scheme) is null) continue;
+
+                try
+                {
+                    // Cached by the configuration manager after the first successful load.
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    await options.Get(scheme).ConfigurationManager!.GetConfigurationAsync(timeout.Token);
+                    available.Add(provider);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "The {Provider} login is configured but not reachable", provider);
+                }
+            }
+
+            return Ok(available);
         }
 
         // Keycloak / Entra: full page navigation, the OIDC handler redirects to the identity provider.
@@ -99,8 +129,9 @@ namespace paneo_management_backend.Controllers
         {
             return Ok(new
             {
+                id = User.GetUserId(),
                 name = User.Identity?.Name,
-                roles = User.FindAll("roles").Select(c => c.Value).Distinct(),
+                roles = User.GetRoles(),
                 provider = User.FindFirstValue(BffDefaults.ProviderClaim)
             });
         }
@@ -112,7 +143,9 @@ namespace paneo_management_backend.Controllers
             var provider = User.FindFirstValue(BffDefaults.ProviderClaim) ?? string.Empty;
 
             // OIDC session: drop the cookie and end the session at the identity provider (redirects there).
-            if (OidcSchemes.TryGetValue(provider, out var scheme))
+            // (A provider removed from the configuration only drops the cookie.)
+            var schemes = HttpContext.RequestServices.GetRequiredService<IAuthenticationSchemeProvider>();
+            if (OidcSchemes.TryGetValue(provider, out var scheme) && await schemes.GetSchemeAsync(scheme) is not null)
                 return SignOut(new AuthenticationProperties { RedirectUri = "/" }, BffDefaults.CookieScheme, scheme);
 
             await HttpContext.SignOutAsync(BffDefaults.CookieScheme);

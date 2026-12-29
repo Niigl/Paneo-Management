@@ -2,6 +2,13 @@ export function login(provider, returnTo = "/") {
     window.location.href = `/auth/login/${provider}?returnUrl=${encodeURIComponent(returnTo)}`;
 }
 
+// Identity providers that are set up, e.g. ["keycloak", "entra"].
+export async function getProviders() {
+    const res = await fetch("/auth/providers", { credentials: "same-origin" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
 // Local user (email + password). Resolves on success, throws with the backend message otherwise.
 export async function loginLocal(email, password) {
     const res = await fetch("/auth/login/local", {

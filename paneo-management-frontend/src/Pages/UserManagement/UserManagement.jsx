@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useUser } from "../../Auth/UserContext";
+import { Banner } from "../../Components/AdminUi";
+import { CreateUserDialog, SetPasswordDialog } from "./UserDialogs";
 import { userManagementService } from "../../Services/userManagementService";
 import PageHeader from "../../Layout/PageHeader";
 
@@ -16,6 +20,11 @@ export default function UserManagement() {
     const [error, setError] = useState(null);
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState("all");
+    const [creating, setCreating] = useState(false);
+    const [passwordUser, setPasswordUser] = useState(null);
+    const [notice, setNotice] = useState(null);
+    const me = useUser();
+
 
     const loadUsers = useCallback(() => {
         return userManagementService
@@ -27,6 +36,13 @@ export default function UserManagement() {
     useEffect(() => {
         loadUsers();
     }, [loadUsers]);
+
+    function done(message) {
+        setCreating(false);
+        setPasswordUser(null);
+        setNotice(message);
+        loadUsers();
+    }
 
     async function handleRoleChange(user, newRole) {
         try {
@@ -56,16 +72,29 @@ export default function UserManagement() {
                 title="User Management"
                 description="Alle Benutzer aus lokaler Anmeldung, Keycloak und Entra."
                 actions={
-                    <input
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Name oder Email suchen"
-                        aria-label="Benutzer suchen"
-                        className="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint outline-none transition focus:border-primary focus:ring-4 focus:ring-primary-tint sm:w-72"
-                    />
+                    <>
+                        <input
+                            type="search"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Name oder Email suchen"
+                            aria-label="Benutzer suchen"
+                            className="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint outline-none transition focus:border-primary focus:ring-4 focus:ring-primary-tint sm:w-72"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setCreating(true)}
+                            className="shrink-0 cursor-pointer rounded-button bg-primary px-4 py-2.5 text-sm font-medium text-primary-fg transition-opacity hover:opacity-90"
+                        >
+                            Benutzer anlegen
+                        </button>
+                    </>
                 }
             />
+
+            {notice && <Banner type="success" onClose={() => setNotice(null)}>{notice}</Banner>}
+            {creating && <CreateUserDialog roles={ROLES} onClose={() => setCreating(false)} onDone={done} />}
+            {passwordUser && <SetPasswordDialog user={passwordUser} onClose={() => setPasswordUser(null)} onDone={done} />}
 
             {/* Source filter */}
             <div className="mb-4 flex flex-wrap gap-2">
@@ -104,6 +133,8 @@ export default function UserManagement() {
                                     key={`${u.source}-${u.id}`}
                                     user={u}
                                     onRoleChange={handleRoleChange}
+                                    isSelf={me?.provider === "local" && me.id === u.id}
+                                    onSetPassword={setPasswordUser}
                                 />
                             ))}
                         </ul>
@@ -114,7 +145,7 @@ export default function UserManagement() {
     );
 }
 
-function UserRow({ user, onRoleChange }) {
+function UserRow({ user, onRoleChange, isSelf, onSetPassword }) {
     const isLocal = user.source?.toLowerCase() === "local";
     const source = SOURCES[user.source?.toLowerCase()] ?? { label: user.source, className: "bg-surface-subtle text-ink-muted border-line" };
 
@@ -132,6 +163,16 @@ function UserRow({ user, onRoleChange }) {
             <span className="hidden max-w-56 truncate font-mono text-xs text-ink-faint lg:block" title={user.id}>
                 {user.id}
             </span>
+
+            {isLocal && (isSelf ? (
+                <Link to="/profile" className="shrink-0 text-sm text-muted underline-offset-2 hover:text-fg hover:underline">
+                    Passwort ändern
+                </Link>
+            ) : (
+                <button type="button" onClick={() => onSetPassword(user)} className="shrink-0 cursor-pointer text-sm text-muted underline-offset-2 hover:text-fg hover:underline">
+                    Passwort ändern
+                </button>
+            ))}
 
             {isLocal ? (
                 <select

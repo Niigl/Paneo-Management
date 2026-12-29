@@ -3,6 +3,9 @@ using System.Text.Json;
 using Amazon.Auth.AccessControlPolicy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using paneo_management_backend.DB;
+using paneo_management_backend.DTOs;
+using paneo_management_backend.Helpers;
 
 namespace paneo_management_backend.Controllers
 {
@@ -18,6 +21,15 @@ namespace paneo_management_backend.Controllers
         {
             _httpClient = httpClient;
             _configuration = configuration;
+        }
+
+        [Authorize(Policy = "AdminOnly")]
+        [HttpPut("registration")]
+        public async Task<IActionResult> SetRegistration([FromBody] registrationSettingDto dto,
+            [FromServices] ApplicationDbContext db)
+        {
+            await RegistrationSettings.SetEnabledAsync(db, dto.Enabled);
+            return NoContent();
         }
 
         [Authorize(Policy = "AdminOnly")]

@@ -1,12 +1,15 @@
 // src/Layout/Layout.jsx
 // App shell for all logged-in pages: sidebar navigation + page content (<Outlet />).
 import { useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import Navigation from "./Navigation";
+import { useUser } from "../Auth/UserContext";
+import { canAccess } from "../Auth/access";
 
 export default function Layout() {
     const [menuOpen, setMenuOpen] = useState(false);
     const { pathname } = useLocation();
+    const user = useUser();
     const [lastPath, setLastPath] = useState(pathname);
 
     // close the mobile menu after navigating
@@ -51,7 +54,8 @@ export default function Layout() {
                 </header>
 
                 <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 md:px-10 md:py-10">
-                    <Outlet />
+                    {/* typed-in or bookmarked URLs of other roles go to the dashboard */}
+                    {canAccess(user, pathname) ? <Outlet /> : <Navigate to="/" replace />}
                 </main>
             </div>
         </div>

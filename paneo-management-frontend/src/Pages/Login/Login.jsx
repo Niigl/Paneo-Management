@@ -1,8 +1,10 @@
 // src/Pages/Login/Login.jsx
-import { useState, useLayoutEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { login, loginLocal } from "../../Auth/Auth";
+import { getProviders, login, loginLocal } from "../../Auth/Auth";
 import { gsap } from "gsap";
+import { authService } from "../../Services/authService";
+import { errorMessage } from "../../utils/account";
 import "./Login.css";
 
 function MailIcon(props) {
@@ -64,15 +66,41 @@ export default function Login() {
 
     const rootRef = useRef(null);
 
+    const [canRegister, setCanRegister] = useState(false);
+    const [registering, setRegistering] = useState(false);
+    const [fullName, setFullName] = useState("");
+    const [confirm, setConfirm] = useState("");
+
+    const [providers, setProviders] = useState([]);
+
+    useEffect(() => {
+        getProviders().then(setProviders).catch(() => setProviders([]));
+        authService.registration()
+            .then((r) => setCanRegister(r.enabled))
+            .catch(() => setCanRegister(false));
+    }, []);
+
+    function switchMode() {
+        setRegistering((v) => !v);
+        setError(null);
+        setPassword("");
+        setConfirm("");
+    }
+
     async function onSubmit(e) {
         e.preventDefault();
+        if (registering && password !== confirm) {
+            setError("The passwords do not match.");
+            return;
+        }
         setBusy(true);
         setError(null);
         try {
+            if (registering) await authService.register(fullName, email, password);
             await loginLocal(email, password);
             navigate(returnTo, { replace: true });
         } catch (err) {
-            setError(err.message);
+            setError(errorMessage(err));
             setBusy(false);
         }
     }
@@ -158,41 +186,64 @@ export default function Login() {
                     </div>
 
                     <header className="mb-8">
-                        <h1 className="text-3xl font-semibold tracking-tight">Welcome back</h1>
+                        <h1 className="text-3xl font-semibold tracking-tight">{registering ? "Create account" : "Welcome back"}</h1>
                         <p className="mt-2 text-sm text-muted">
-                            Sign in with your account to continue.
+                            {registering ? "Register a local account with your email." : "Sign in with your account to continue."}
                         </p>
                     </header>
 
-                    <div className="space-y-3">
-                        <button
-                            id="login-keycloak"
-                            type="button"
-                            className={providerClass}
-                            onClick={() => login("keycloak", returnTo)}
-                        >
-                            <img src="/keycloak.svg" alt="" width="20" height="20" />
-                            Continue with Keycloak
-                        </button>
+                    {providers.length > 0 && (
+                        <>
+                            <div className="space-y-3">
+                                {providers.includes("keycloak") && (
+                                    <button
+                                        id="login-keycloak"
+                                        type="button"
+                                        className={providerClass}
+                                        onClick={() => login("keycloak", returnTo)}
+                                    >
+                                        <img src="/keycloak.svg" alt="" width="20" height="20" />
+                                        Continue with Keycloak
+                                    </button>
+                                )}
 
-                        <button
-                            id="login-entra"
-                            type="button"
-                            className={providerClass}
-                            onClick={() => login("entra", returnTo)}
-                        >
-                            <img src="/microsoft.svg" alt="" width="20" height="20" />
-                            Continue with Microsoft
-                        </button>
-                    </div>
+                                {providers.includes("entra") && (
+                                    <button
+                                        id="login-entra"
+                                        type="button"
+                                        className={providerClass}
+                                        onClick={() => login("entra", returnTo)}
+                                    >
+                                        <img src="/microsoft.svg" alt="" width="20" height="20" />
+                                        Continue with Microsoft
+                                    </button>
+                                )}
+                            </div>
 
-                    <div className="my-7 flex items-center gap-4 text-xs uppercase tracking-wider text-muted">
-                        <span className="h-px flex-1 bg-fg/10" />
-                        or with email
-                        <span className="h-px flex-1 bg-fg/10" />
-                    </div>
+                            <div className="my-7 flex items-center gap-4 text-xs uppercase tracking-wider text-muted">
+                                <span className="h-px flex-1 bg-fg/10" />
+                                or with email
+                                <span className="h-px flex-1 bg-fg/10" />
+                            </div>
+                        </>
+                    )}
 
                     <form onSubmit={onSubmit} className="space-y-4">
+                        {registering && (
+                            <div className="space-y-1.5">
+                                <label htmlFor="fullName" className="text-sm font-medium">Name</label>
+                                <input
+                                    id="fullName"
+                                    type="text"
+                                    autoComplete="name"
+                                    required
+                                    value={fullName}
+                                    onChange={(e) => setFullName(e.target.value)}
+                                    className={`${inputClass} !pl-4`}
+                                />
+                            </div>
+                        )}
+
                         <div className="space-y-1.5">
                             <label htmlFor="email" className="text-sm font-medium">Email</label>
                             <div className="relative">
@@ -218,7 +269,7 @@ export default function Login() {
                                     id="password"
                                     type={showPassword ? "text" : "password"}
                                     placeholder="••••••••"
-                                    autoComplete="current-password"
+                                    autoComplete={registering ? "new-password" : "current-password"}
                                     required
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
@@ -234,6 +285,24 @@ export default function Login() {
                                 </button>
                             </div>
                         </div>
+
+                        {registering && (
+                            <div className="space-y-1.5">
+                                <label htmlFor="confirm" className="text-sm font-medium">Repeat password</label>
+                                <input
+                                    id="confirm"
+                                    type={showPassword ? "text" : "password"}
+                                    autoComplete="new-password"
+                                    required
+                                    value={confirm}
+                                    onChange={(e) => setConfirm(e.target.value)}
+                                    className={`${inputClass} !pl-4`}
+                                />
+                                <p className="text-xs text-muted">
+                                    At least 12 characters with upper and lower case letters, a digit and a special character.
+                                </p>
+                            </div>
+                        )}
 
                         {error && (
                             <div
@@ -253,16 +322,25 @@ export default function Login() {
                             {busy ? (
                                 <>
                                     <Spinner className="h-4 w-4 animate-spin" />
-                                    Signing in…
+                                    {registering ? "Creating account…" : "Signing in…"}
                                 </>
                             ) : (
                                 <>
-                                    Sign in
+                                    {registering ? "Create account" : "Sign in"}
                                     <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
                                 </>
                             )}
                         </button>
                     </form>
+
+                    {(canRegister || registering) && (
+                        <p className="mt-6 text-center text-sm text-muted">
+                            {registering ? "Already have an account?" : "No account yet?"}{" "}
+                            <button type="button" onClick={switchMode} className="cursor-pointer font-medium text-fg underline underline-offset-2">
+                                {registering ? "Sign in" : "Create one"}
+                            </button>
+                        </p>
+                    )}
 
                     <p className="mt-10 text-center text-xs text-muted">
                         © {new Date().getFullYear()} Paneo

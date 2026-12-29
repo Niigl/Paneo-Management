@@ -11,6 +11,7 @@ import Worker from './Pages/Worker/Worker';
 import Schedules from './Pages/Schedules/Schedules';
 import System from './Pages/System/System';
 import Vault from './Pages/Vault/Vault';
+import Profile from './Pages/Profile/Profile';
 
 function App() {
     return (
@@ -33,6 +34,7 @@ function App() {
                 <Route path="schedules" element={<Schedules />} />
                 <Route path="system" element={<System />} />
                 <Route path="vault" element={<Vault />} />
+                <Route path="profile" element={<Profile />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -28,7 +28,7 @@ namespace paneo_management_backend.Controllers
         }
 
         [HttpGet]
-        [Authorize(Policy = "AdminOnly")]
+        [Authorize(Policy = "User")]
         [Route("collectFiles")]
         public async Task<IActionResult> GetAll(CancellationToken ct)
         {
@@ -59,7 +59,7 @@ namespace paneo_management_backend.Controllers
         // Streams a file through the BFF (session cookie, S3 stays internal) for <img>/<video>/<audio>.
         // A single "Range: bytes=x-y" header is forwarded to S3, so videos can seek without loading everything.
         [HttpGet]
-        [Authorize(Policy = "AdminOnly")]
+        [Authorize(Policy = "User")]
         [Route("view/{**key}")]
         public async Task ViewFile(string key, CancellationToken ct)
         {
@@ -115,7 +115,7 @@ namespace paneo_management_backend.Controllers
         private static partial Regex SingleByteRange();
 
         [HttpPost]
-        [Authorize(Policy = "AdminOnly")]
+        [Authorize(Policy = "SchedulerOnly")]
         [Route("upload")]
         [RequestSizeLimit(100_000_000)]
         public async Task<IActionResult> UploadFile(IFormFile file, CancellationToken ct)
@@ -150,7 +150,7 @@ namespace paneo_management_backend.Controllers
         }
 
         [HttpDelete]
-        [Authorize(Policy = "AdminOnly")]
+        [Authorize(Policy = "SchedulerOnly")]
         [Route("delete/{**key}")]
         public async Task<IActionResult> DeleteFile(string key, CancellationToken ct)
         {
@@ -173,7 +173,7 @@ namespace paneo_management_backend.Controllers
         }
 
         [HttpPut]
-        [Authorize(Policy = "AdminOnly")]
+        [Authorize(Policy = "SchedulerOnly")]
         [RequestSizeLimit(100_000_000)]
         [Route("update/{**key}")]
         public async Task<IActionResult> ReplaceFile(string key, IFormFile file, CancellationToken ct)
@@ -204,7 +204,7 @@ namespace paneo_management_backend.Controllers
         // S3 cannot rename: copy to the new key, point the schedules to it, then delete the old object.
         // The folder and the extension stay (the extension decides how a device shows the file).
         [HttpPost]
-        [Authorize(Policy = "AdminOnly")]
+        [Authorize(Policy = "SchedulerOnly")]
         [Route("rename/{**key}")]
         public async Task<IActionResult> RenameFile(string key, RenameFileDto dto, CancellationToken ct)
         {
