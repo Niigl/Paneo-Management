@@ -165,6 +165,31 @@ export function nextOccurrence(schedule, now) {
     return occurrences(schedule, new Date(now), new Date(8640000000000000), 1)[0] ?? null;
 }
 
+// Einmalige Zeitpläne, deren Inhalt gerade angezeigt wird (gleiche Regeln wie am Gerät):
+// gestartet, noch nicht per Uhrzeit beendet und auf keinem seiner Geräte von einem späteren
+// Termin abgelöst -> Set der IDs
+export function onScreenIds(schedules, now) {
+    const current = new Date(now);
+    const replaced = (s, device) => schedules.some((o) => o.id !== s.id
+        && (!o.recurring || o.recurring.isActive)
+        && o.devices?.some((d) => d.id === device.id)
+        && occurrences(o, new Date(s.date.getTime() + 1), current, 1).length > 0);
+
+    const ended = (s) => {
+        const { endMode, endTime } = s.content ?? {};
+        if (endMode !== "UntilTime" || !endTime) return false;
+        const [hours, minutes] = endTime.split(":").map(Number);
+        const end = new Date(s.date);
+        end.setHours(hours, minutes, 0, 0);
+        if (end <= s.date) end.setDate(end.getDate() + 1);
+        return current >= end;
+    };
+
+    return new Set(schedules
+        .filter((s) => !s.recurring && s.date <= current && !ended(s) && s.devices?.some((d) => !replaced(s, d)))
+        .map((s) => s.id));
+}
+
 // Serie ist durch (Enddatum vorbei bzw. kein weiterer Termin)
 export function isFinished(schedule, now) {
     if (!schedule.recurring) return schedule.date < now;

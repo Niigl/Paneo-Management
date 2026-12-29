@@ -14,7 +14,7 @@ import {
     addDays, apiErrorText, baseName, countdown, dateKey, dayLabel, parseServerDate, startOfDay, timeOf,
 } from "./scheduleUtils";
 import {
-    describe, isFinished, nextOccurrence, normalizeRecurring, occurrences, schedulePayload,
+    describe, isFinished, nextOccurrence, normalizeRecurring, onScreenIds, occurrences, schedulePayload,
 } from "./recurrence";
 
 const WEEKDAY_HEADS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -107,9 +107,14 @@ export default function Schedules() {
         () => (schedules ?? []).map((s) => ({ s, next: nextOccurrence(s, now) })),
         [schedules, now]);
 
+    // Einmalige, die gerade laufen: bleiben unter "Anstehend", bis sie abgelöst werden oder enden
+    const running = useMemo(() => onScreenIds(schedules ?? [], now), [schedules, now]);
+
     const upcoming = useMemo(
-        () => withNext.filter((e) => e.next).map((e) => ({ s: e.s, at: e.next })).sort((a, b) => a.at - b.at),
-        [withNext]);
+        () => withNext.filter((e) => e.next || running.has(e.s.id))
+            .map((e) => ({ s: e.s, at: e.next ?? e.s.date }))
+            .sort((a, b) => a.at - b.at),
+        [withNext, running]);
 
     const series = useMemo(
         () => withNext.filter((e) => e.s.recurring)
@@ -118,12 +123,12 @@ export default function Schedules() {
         [withNext]);
 
     const past = useMemo(
-        () => (schedules ?? []).filter((s) => isFinished(s, now))
+        () => (schedules ?? []).filter((s) => isFinished(s, now) && !running.has(s.id))
             .map((s) => ({ s, at: s.recurring?.endDate ?? s.date }))
             .sort((a, b) => b.at - a.at),
-        [schedules, now]);
+        [schedules, now, running]);
 
-    const next = upcoming[0];
+    const next = upcoming.find((e) => !running.has(e.s.id));
 
     const stats = useMemo(() => {
         const from = new Date(now);
@@ -358,6 +363,7 @@ export default function Schedules() {
                                             <ul className="space-y-1">
                                                 {items.map((e) => (
                                                     <ScheduleItem
+                                                        running={running.has(e.s.id)}
                                                         key={`${e.s.id}-${e.at.getTime()}`}
                                                         entry={e}
                                                         now={now}
@@ -401,7 +407,7 @@ export default function Schedules() {
                 />
             )}
             {detail && !confirmDelete && (
-                <DetailDialog schedule={detail} now={now} busy={busyId === detail.id} actions={actions} onClose={() => setDetailId(null)} />
+                <DetailDialog schedule={detail} running={running.has(detail.id)} now={now} busy={busyId === detail.id} actions={actions} onClose={() => setDetailId(null)} />
             )}
             {confirmDelete && (
                 <ConfirmDelete
@@ -478,13 +484,14 @@ function NextUp({ entry, now, onOpen, onCreate }) {
     );
 }
 
-function StatusBadge({ s, now }) {
+function StatusBadge({ s, now, running }) {
+    if (running) return <Badge tone="accent">Läuft</Badge>;
     if (s.recurring && !s.recurring.isActive) return <Badge tone="warning">Pausiert</Badge>;
     if (isFinished(s, now)) return <Badge tone="muted">{s.recurring ? "Beendet" : "Ausgeführt"}</Badge>;
     return null;
 }
 
-function ScheduleItem({ entry, now, mode, busy, actions }) {
+function ScheduleItem({ entry, now, mode, busy, actions, running }) {
     const { s, at, more } = entry;
     const devices = s.devices ?? [];
     const dim = mode === "past" || (s.recurring && !s.recurring.isActive);
@@ -513,7 +520,7 @@ function ScheduleItem({ entry, now, mode, busy, actions }) {
                 <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                         <span className="truncate text-sm font-medium">{s.scheduleName}</span>
-                        <StatusBadge s={s} now={now} />
+                        <StatusBadge s={s} now={now} running={running} />
                     </span>
                     <span className="mt-1 flex flex-wrap items-center gap-1.5">
                         {s.recurring && <Chip accent><RepeatIcon size={12} /> {describe(s.recurring, s.date)}</Chip>}
@@ -641,7 +648,7 @@ function Modal({ label, onClose, children, width = "max-w-md" }) {
     );
 }
 
-function DetailDialog({ schedule: s, now, busy, actions, onClose }) {
+function DetailDialog({ schedule: s, now, busy, actions, onClose, running }) {
     const next = nextOccurrence(s, now);
     const upcoming = s.recurring && next
         ? occurrences(s, new Date(now), new Date(8640000000000000), 5)
@@ -654,7 +661,8 @@ function DetailDialog({ schedule: s, now, busy, actions, onClose }) {
             <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                     <div className="flex flex-wrap gap-2">
-                        {paused ? <Badge tone="warning">Pausiert</Badge>
+                        {running ? <Badge tone="accent">Läuft</Badge>
+                            : paused ? <Badge tone="warning">Pausiert</Badge>
                             : finished ? <Badge tone="muted">{s.recurring ? "Beendet" : "Ausgeführt"}</Badge>
                                 : next && <Badge tone="accent">{countdown(next, now)}</Badge>}
                         <Badge tone="muted">{s.recurring ? "Wiederkehrend" : "Einmalig"}</Badge>

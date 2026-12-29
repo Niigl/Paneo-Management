@@ -1,12 +1,19 @@
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Google.Protobuf;
 using Grpc.Core;
+using Paneo.Content.V1;
 using Microsoft.EntityFrameworkCore;
 using paneo_management_backend.DB;
 using paneo_management_backend.Model;
 using paneo_management_backend.Services;
+// The generated gRPC messages have types with the same names as these entities.
+using DeviceStatus = paneo_management_backend.Model.DeviceStatus;
 
 namespace paneo_management_backend.Grpc
 {
@@ -23,13 +30,23 @@ namespace paneo_management_backend.Grpc
         private const int MaxPendingDevices = 100;
         private static readonly TimeSpan RequestLifetime = TimeSpan.FromHours(24);
         private static readonly TimeSpan ServerCertValidity = TimeSpan.FromDays(90);
+        /// <summary>How far ahead recurring schedules are resolved, i.e. how long a device can run offline.</summary>
+        private static readonly TimeSpan PlanHorizon = TimeSpan.FromDays(31);
+        private const int FileChunkSize = 64 * 1024;
 
         private readonly ApplicationDbContext _db;
         private readonly CaService _ca;
         private readonly ILogger<DeviceGatewayService> _log;
 
-        public DeviceGatewayService(ApplicationDbContext db, CaService ca, ILogger<DeviceGatewayService> log)
+        private readonly IAmazonS3 _s3;
+        private readonly string _bucket;
+
+        public DeviceGatewayService(ApplicationDbContext db, CaService ca, IAmazonS3 s3, IConfiguration configuration,
+            ILogger<DeviceGatewayService> log)
         {
+            _s3 = s3;
+            _bucket = configuration["S3:BucketName"]
+                      ?? throw new InvalidOperationException("S3:BucketName fehlt!");
             _db = db;
             _ca = ca;
             _log = log;
@@ -237,6 +254,100 @@ namespace paneo_management_backend.Grpc
                 CertificatePem = device.CertPem,
                 CaCertificatePem = await _ca.GetActiveCaPemAsync()
             };
+        }
+
+        public override async Task<SchedulePlan> GetDeviceSchedule(GetDeviceScheduleRequest request, ServerCallContext context)
+        {
+            var ct = context.CancellationToken;
+            var device = await ResolveActiveDeviceAsync(request.DeviceId, request.CertThumbprint, context);
+
+            var schedules = await _db.Schedules
+                .AsNoTracking()
+                .Where(s => s.Devices.Any(d => d.Id == device.Id))
+                .Include(s => s.Recurring)
+                .Include(s => s.Zones)
+                    .ThenInclude(z => z.Items)
+                .AsSplitQuery()
+                .ToListAsync(ct);
+
+            var now = DateTime.UtcNow;
+            // Up to a whole day, so the plan (and its revision) does not change with every call.
+            var timeline = ScheduleTimeline.Build(schedules, now, now.Date.Add(PlanHorizon));
+
+            var used = timeline.Select(t => t.ScheduleId).ToHashSet();
+            var keys = schedules.Where(s => used.Contains(s.Id))
+                .SelectMany(s => s.Zones)
+                .SelectMany(z => z.Items)
+                .Select(i => i.FileKey)
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal);
+
+            var files = new List<ContentFile>();
+            foreach (var key in keys)
+            {
+                try
+                {
+                    var meta = await _s3.GetObjectMetadataAsync(_bucket, key, ct);
+                    files.Add(new ContentFile { Key = key, Version = meta.ETag.Trim('"'), Size = meta.ContentLength });
+                }
+                catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+                {
+                    // The device skips items without a file entry.
+                    _log.LogWarning("Device {DeviceId}: scheduled file {Key} is missing in the storage", device.Id, key);
+                }
+            }
+
+            var plan = SchedulePlanBuilder.Build(schedules, timeline, files);
+            return plan.Revision == request.KnownRevision
+                ? new SchedulePlan { Revision = plan.Revision, Unchanged = true }
+                : plan;
+        }
+
+        public override async Task DownloadDeviceFile(
+            DownloadDeviceFileRequest request, IServerStreamWriter<FileChunk> responseStream, ServerCallContext context)
+        {
+            var ct = context.CancellationToken;
+            var device = await ResolveActiveDeviceAsync(request.DeviceId, request.CertThumbprint, context);
+
+            var key = request.FileKey;
+            var assigned = await _db.ScheduleZoneItems.AnyAsync(
+                i => i.FileKey == key && i.Zone!.Schedule!.Devices.Any(d => d.Id == device.Id), ct);
+            if (!assigned)
+                throw new RpcException(new Status(StatusCode.PermissionDenied, "File is not assigned to this device"));
+
+            GetObjectResponse obj;
+            try
+            {
+                obj = await _s3.GetObjectAsync(new GetObjectRequest { BucketName = _bucket, Key = key }, ct);
+            }
+            catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                throw new RpcException(new Status(StatusCode.NotFound, "File not found"));
+            }
+
+            using (obj)
+            {
+                var version = obj.ETag.Trim('"');
+                var notModified = version == request.CachedVersion;
+                await responseStream.WriteAsync(
+                    new FileChunk { Version = version, TotalSize = obj.ContentLength, NotModified = notModified }, ct);
+                if (notModified) return;
+
+                var buffer = new byte[FileChunkSize];
+                int read;
+                while ((read = await obj.ResponseStream.ReadAsync(buffer, ct)) > 0)
+                    await responseStream.WriteAsync(new FileChunk { Data = ByteString.CopyFrom(buffer, 0, read) }, ct);
+            }
+        }
+
+        /// <summary>Worker + device certificate check for calls on behalf of an approved device.</summary>
+        private async Task<Devices> ResolveActiveDeviceAsync(int deviceId, string thumbprint, ServerCallContext context)
+        {
+            var worker = await AuthenticateWorkerAsync(context);
+            var device = await ResolveDeviceAsync(deviceId, thumbprint, worker, context.CancellationToken);
+            if (device.Status is not (DeviceStatus.Approved or DeviceStatus.Registered))
+                throw new RpcException(new Status(StatusCode.PermissionDenied, $"Device is {device.Status}"));
+            return device;
         }
 
         /// <summary>Signs a device certificate: CN=device-{id}, client authentication only.</summary>
