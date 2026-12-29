@@ -15,6 +15,8 @@ export const storageService = {
     collectFiles: () => api.get("/api/v1/Storage/collectFiles"),
     // -> { key, originalName, size }
     uploadFile: (file) => api.post("/api/v1/Storage/upload", asForm(file)),
+    // -> { key } (the new one); folder and extension stay
+    renameFile: (key, newName) => api.post(`/api/v1/Storage/rename/${keyPath(key)}`, { newName }),
     deleteFile: (key) => api.del(`/api/v1/Storage/delete/${keyPath(key)}`),
     // -> { key, size }
     reupload: (key, file) => api.put(`/api/v1/Storage/update/${keyPath(key)}`, asForm(file)),

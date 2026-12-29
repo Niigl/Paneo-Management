@@ -201,6 +201,65 @@ namespace paneo_management_backend.Controllers
             return Ok(new { key, size = file.Length });
         }
 
+        // S3 cannot rename: copy to the new key, point the schedules to it, then delete the old object.
+        // The folder and the extension stay (the extension decides how a device shows the file).
+        [HttpPost]
+        [Authorize(Policy = "AdminOnly")]
+        [Route("rename/{**key}")]
+        public async Task<IActionResult> RenameFile(string key, RenameFileDto dto, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+                return BadRequest("Key fehlt.");
+
+            var name = dto.NewName?.Trim() ?? string.Empty;
+            if (name.Length is 0 or > 200 || name is "." or ".."
+                || name.Contains('/') || name.Contains('\\') || name.Any(char.IsControl))
+                return BadRequest("Ungültiger Dateiname.");
+
+            var extension = Path.GetExtension(key);
+            if (!string.Equals(Path.GetExtension(name), extension, StringComparison.OrdinalIgnoreCase)
+                || name.Length == extension.Length)
+                return BadRequest($"Die Dateiendung „{extension}“ muss erhalten bleiben.");
+
+            var newKey = key[..(key.LastIndexOf('/') + 1)] + name;
+
+            if (!await ExistsAsync(key, ct))
+                return NotFound();
+            if (newKey == key)
+                return Ok(new { key });
+            if (await ExistsAsync(newKey, ct))
+                return Conflict($"Eine Datei mit dem Namen '{name}' existiert bereits.");
+
+            // Content type and metadata are copied along.
+            await _s3.CopyObjectAsync(new CopyObjectRequest
+            {
+                SourceBucket = _bucket,
+                SourceKey = key,
+                DestinationBucket = _bucket,
+                DestinationKey = newKey
+            }, ct);
+
+            try
+            {
+                await _db.ScheduleZoneItems
+                    .Where(i => i.FileKey == key)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.FileKey, newKey), ct);
+            }
+            catch
+            {
+                // The schedules still use the old name: remove the copy again.
+                await _s3.DeleteObjectAsync(_bucket, newKey, CancellationToken.None);
+                throw;
+            }
+
+            // From here on the new name is in use, so finish even if the client went away.
+            await _s3.DeleteObjectAsync(_bucket, key, CancellationToken.None);
+
+            return Ok(new { key = newKey });
+        }
+
+        public sealed record RenameFileDto(string? NewName);
+
         private async Task<bool> ExistsAsync(string key, CancellationToken ct)
         {
             try

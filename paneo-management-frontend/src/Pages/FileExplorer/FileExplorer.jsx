@@ -88,6 +88,16 @@ export default function FileExplorer() {
         run(`"${key}" wird ersetzt …`, () => storageService.reupload(key, file), `"${key}" ersetzt.`);
     }
 
+    function renameFile(file) {
+        const current = file.key.slice(file.key.lastIndexOf("/") + 1);
+        let name = window.prompt("Neuer Dateiname:", current)?.trim();
+        if (!name || name === current) return;
+        // The extension stays; add it if it was left out.
+        const ext = current.includes(".") ? current.slice(current.lastIndexOf(".")) : "";
+        if (!name.toLowerCase().endsWith(ext.toLowerCase())) name += ext;
+        run(`"${current}" wird umbenannt …`, () => storageService.renameFile(file.key, name), `Umbenannt in "${name}".`);
+    }
+
     function deleteFile(file) {
         if (!window.confirm(`Datei "${file.name}" wirklich löschen?`)) return;
         run(`"${file.name}" wird gelöscht …`, () => storageService.deleteFile(file.key), `"${file.name}" gelöscht.`);
@@ -206,7 +216,7 @@ export default function FileExplorer() {
                 }
             >
                 {/* Column header */}
-                <div className="hidden grid-cols-[minmax(0,1fr)_7rem_11rem_9rem] gap-4 border-b border-line bg-surface-subtle px-6 py-2.5 text-xs uppercase tracking-wider text-ink-muted md:grid">
+                <div className="hidden grid-cols-[minmax(0,1fr)_7rem_11rem_17rem] gap-4 border-b border-line bg-surface-subtle px-6 py-2.5 text-xs uppercase tracking-wider text-ink-muted md:grid">
                     {COLUMNS.map((c) => (
                         <button
                             key={c.key}
@@ -252,6 +262,9 @@ export default function FileExplorer() {
                                 date={formatDate(f.lastModified)}
                                 actions={
                                     <>
+                                        <ActionButton disabled={!!busy} onClick={() => renameFile(f)} label={`${f.name} umbenennen`}>
+                                            Umbenennen
+                                        </ActionButton>
                                         <ActionButton disabled={!!busy} onClick={() => startReplace(f)} label={`${f.name} ersetzen`}>
                                             Ersetzen
                                         </ActionButton>
@@ -305,7 +318,7 @@ function Row({ icon, name, meta, size, date, actions, onOpen }) {
     return (
         <li
             onDoubleClick={onOpen}
-            className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 transition hover:bg-surface-subtle sm:px-6 md:grid-cols-[minmax(0,1fr)_7rem_11rem_9rem] ${onOpen ? "cursor-pointer" : ""}`}
+            className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 transition hover:bg-surface-subtle sm:px-6 md:grid-cols-[minmax(0,1fr)_7rem_11rem_17rem] ${onOpen ? "cursor-pointer" : ""}`}
         >
             <div className="flex min-w-0 items-center gap-3">
                 {icon}
