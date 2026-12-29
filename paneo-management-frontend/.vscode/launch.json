@@ -5,14 +5,14 @@
       "type": "edge",
       "request": "launch",
       "name": "localhost (Edge)",
-      "url": "http://localhost:59862",
+      "url": "https://localhost:59862",
       "webRoot": "${workspaceFolder}"
     },
     {
       "type": "chrome",
       "request": "launch",
       "name": "localhost (Chrome)",
-      "url": "http://localhost:59862",
+      "url": "https://localhost:59862",
       "webRoot": "${workspaceFolder}"
     }
   ]

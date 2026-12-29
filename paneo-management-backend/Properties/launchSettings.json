@@ -6,7 +6,7 @@
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "dotnetRunMessages": true,
-      "applicationUrl": "http://localhost:5184"
+      "applicationUrl": "http://*:5184"
     },
     "https": {
       "commandName": "Project",
@@ -14,7 +14,7 @@
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "dotnetRunMessages": true,
-      "applicationUrl": "https://localhost:7041;http://localhost:5184"
+      "applicationUrl": "https://*:7041;http://*:5184"
     },
     "Container (Dockerfile)": {
       "commandName": "Docker",
@@ -39,7 +39,7 @@
     "windowsAuthentication": false,
     "anonymousAuthentication": true,
     "iisExpress": {
-      "applicationUrl": "http://localhost:54228/",
+      "applicationUrl": "http://*:54228/",
       "sslPort": 44348
     }
   }

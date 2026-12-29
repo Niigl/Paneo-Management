@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import plugin from '@vitejs/plugin-react';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import process from 'node:process';
 import tailwindcss from '@tailwindcss/vite'
 
@@ -16,9 +17,10 @@ export default defineConfig(({ mode }) => {
     };
 
     return {
-        plugins: [plugin(), tailwindcss()],
+        plugins: [plugin(), tailwindcss(), basicSsl()],
         server: {
             port: 59862,
+            host: true, // auch über die IP erreichbar, nicht nur localhost
             proxy: {
                 // ws: Terminal / Geräteverwaltung läuft über WebSockets
                 '/api': { ...backend, ws: true },
