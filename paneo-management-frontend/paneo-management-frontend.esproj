@@ -27,7 +27,6 @@
     <BuildOutputFolder>$(MSBuildProjectDirectory)\dist</BuildOutputFolder>
   </PropertyGroup>
   <ItemGroup>
-    <Folder Include="public\" />
     <Folder Include="src\API\" />
     <Folder Include="src\Pages\Dashboard\" />
     <Folder Include="src\Pages\Worker\" />

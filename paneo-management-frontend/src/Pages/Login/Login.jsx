@@ -203,7 +203,7 @@ export default function Login() {
                                         onClick={() => login("keycloak", returnTo)}
                                     >
                                         <img src="/keycloak.svg" alt="" width="20" height="20" />
-                                        Continue with Keycloak
+                                        Sign in with KeyCloak
                                     </button>
                                 )}
 
@@ -214,8 +214,8 @@ export default function Login() {
                                         className={providerClass}
                                         onClick={() => login("entra", returnTo)}
                                     >
-                                        <img src="/microsoft.svg" alt="" width="20" height="20" />
-                                        Continue with Microsoft
+                                        <img src="/microsoft.png" alt="" width="21" height="21" />
+                                        Sign in with Microsoft
                                     </button>
                                 )}
                             </div>
